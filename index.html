@@ -12,6 +12,8 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Canvas Confetti untuk Perayaan Pemenang -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- PeerJS (WebRTC) untuk Koneksi Multiplayer Real-Time Tanpa Backend/API Key -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     
     <style>
         body {
@@ -77,7 +79,7 @@
         </div>
         <div id="header-status" class="flex items-center gap-3 text-sm">
             <span id="connection-badge" class="flex items-center gap-1.5 bg-white/15 px-3 py-1.5 rounded-full text-xs font-medium">
-                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Menghubungkan...
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Memeriksa Koneksi...
             </span>
         </div>
     </header>
@@ -190,7 +192,7 @@
                     </button>
                     <button id="btn-host-start-quiz" onclick="hostStartQuiz()" class="w-full sm:w-auto py-4 px-8 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-display font-extrabold text-lg btn-3d flex items-center justify-center gap-2">
                         <i class="fa-solid fa-play"></i>
-                        <span>Mulai Kuis Sekarang</span>
+                        <span>Mulai Kuis</span>
                     </button>
                 </div>
             </div>
@@ -204,7 +206,7 @@
                         </div>
                         <div>
                             <h3 class="text-xl font-extrabold text-slate-900">Peserta Terhubung</h3>
-                            <p class="text-xs text-slate-500">Menunggu peserta bergabung (Mendukung 20+ orang sekaligus)</p>
+                            <p class="text-xs text-slate-500">Mendukung 20+ peserta sekaligus secara real-time (klik ikon silang untuk mengeluarkan peserta)</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 bg-indigo-50 text-indigo-700 px-4 py-2 rounded-2xl font-display font-extrabold text-lg">
@@ -341,6 +343,21 @@
         <!-- VIEW 5: LEADERBOARD / KLASEMEN & PODIUM JUARA                         -->
         <!-- ===================================================================== -->
         <section id="view-leaderboard" class="hidden w-full max-w-4xl mx-auto space-y-6">
+            <!-- Banner Hasil Pribadi Peserta (Benar/Salah, Poin, Peringkat) -->
+            <div id="player-round-result-banner" class="hidden rounded-3xl p-5 sm:p-6 text-white shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-4 text-center sm:text-left">
+                    <div id="player-round-icon" class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shrink-0">🎯</div>
+                    <div>
+                        <h3 id="player-round-status" class="text-xl font-display font-extrabold">Jawaban Benar!</h3>
+                        <p id="player-round-detail" class="text-sm text-white/90">Kamu mendapatkan +850 poin</p>
+                    </div>
+                </div>
+                <div class="bg-black/25 px-5 py-2.5 rounded-2xl text-center shrink-0">
+                    <div class="text-[11px] uppercase tracking-wider text-white/80 font-bold">Peringkat Kamu</div>
+                    <div id="player-round-rank" class="text-2xl font-display font-extrabold">#1</div>
+                </div>
+            </div>
+
             <!-- Header Klasemen -->
             <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-2xl text-center relative overflow-hidden">
                 <span id="leaderboard-badge" class="inline-block bg-amber-100 text-amber-800 font-bold text-xs uppercase tracking-widest px-4 py-1.5 rounded-full mb-2">
@@ -392,7 +409,7 @@
             <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl">
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="text-lg font-extrabold text-slate-900">Daftar Peringkat Lengkap</h3>
-                    <span class="text-xs font-semibold text-slate-500">Diurutkan berdasarkan skor & kecepatan</span>
+                    <span class="text-xs font-semibold text-slate-500">Diurutkan berdasarkan skor & waktu rata-rata</span>
                 </div>
                 
                 <div id="leaderboard-list" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
@@ -405,6 +422,10 @@
                 <button id="btn-next-question" onclick="hostNextQuestion()" class="w-full sm:w-auto py-4 px-8 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-extrabold text-lg btn-3d flex items-center justify-center gap-2">
                     <span>Soal Berikutnya</span>
                     <i class="fa-solid fa-arrow-right"></i>
+                </button>
+                <button id="btn-show-final-podium" onclick="hostShowFinalPodium()" class="hidden w-full sm:w-auto py-4 px-8 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-extrabold text-lg btn-3d flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-trophy"></i>
+                    <span>Podium Akhir & Peringkat Lengkap</span>
                 </button>
                 <button id="btn-finish-quiz" onclick="confirmBackToHome()" class="hidden w-full sm:w-auto py-4 px-8 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-display font-extrabold text-lg btn-3d flex items-center justify-center gap-2">
                     <i class="fa-solid fa-house"></i>
@@ -423,7 +444,7 @@
             <div class="p-6 border-b border-slate-100 flex items-center justify-between">
                 <div>
                     <h3 class="text-xl font-extrabold text-slate-900">Editor Daftar Soal Kuis</h3>
-                    <p class="text-xs text-slate-500">Atur pertanyaan, 4 pilihan ganda, kunci jawaban, dan durasi waktu (default 20 detik).</p>
+                    <p class="text-xs text-slate-500">Atur pertanyaan, 4 pilihan ganda, kunci jawaban, serta Ekspor/Impor bank soal JSON.</p>
                 </div>
                 <button onclick="closeQuestionEditorModal()" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
                     <i class="fa-solid fa-xmark text-lg"></i>
@@ -435,13 +456,24 @@
             </div>
 
             <div class="p-5 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
-                <button onclick="addNewQuestionToEditor()" class="py-2.5 px-4 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-700 font-bold text-sm flex items-center gap-2 transition">
-                    <i class="fa-solid fa-plus"></i>
-                    <span>Tambah Soal Baru</span>
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="addNewQuestionToEditor()" class="py-2.5 px-4 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-700 font-bold text-sm flex items-center gap-2 transition">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Tambah Soal</span>
+                    </button>
+                    <button onclick="exportQuestionsJSON()" title="Unduh bank soal sebagai file JSON" class="py-2.5 px-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Ekspor JSON</span>
+                    </button>
+                    <label title="Unggah bank soal dari file JSON" class="cursor-pointer py-2.5 px-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-upload"></i>
+                        <span>Impor JSON</span>
+                        <input type="file" id="input-import-json" accept=".json" class="hidden" onchange="importQuestionsJSON(event)">
+                    </label>
+                </div>
                 <div class="flex items-center gap-2">
-                    <button onclick="resetDefaultQuestions()" class="py-2.5 px-4 rounded-xl text-slate-600 hover:bg-slate-200 font-semibold text-sm transition">
-                        Reset Bawaan
+                    <button onclick="resetDefaultQuestions()" class="py-2.5 px-3.5 rounded-xl text-slate-600 hover:bg-slate-200 font-semibold text-sm transition">
+                        Reset
                     </button>
                     <button onclick="saveEditedQuestions()" class="py-2.5 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition">
                         Simpan Perubahan
@@ -452,36 +484,39 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- FIREBASE & LOGIKA APLIKASI MULTIPLAYER REAL-TIME                      -->
+    <!-- LOGIKA MULTIPLAYER PEERJS (WEBRTC) + FALLBACK BROADCASTCHANNEL        -->
     <!-- ===================================================================== -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { 
-            getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, 
-            collection, serverTimestamp 
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    <script>
+        // 1. KONFIGURASI & STATE GLOBAL
+        const ROOM_PREFIX = 'kuiscepat-room-';
+        const MAX_PLAYERS = 50; // Mendukung hingga 50 peserta simultan
 
-        // 1. INISIALISASI FIREBASE & AUTENTIKASI
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'kuis-cepat-default';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        let peer = null;
+        let hostConnection = null; // Koneksi dari Peserta menuju Host
+        let playerConnections = new Map(); // Koneksi dari Host menuju masing-masing Peserta (playerId -> DataConnection)
+        let localChannel = null; // Fallback BroadcastChannel untuk pengujian multi-tab di 1 perangkat
+        let reconnectTimeout = null;
 
-        let app, auth, db;
-        let currentUser = null;
-        let isFirebaseReady = false;
-
-        // State Aplikasi Lokal
-        let role = null; // 'host' atau 'player'
+        let role = null; // 'host' | 'player'
         let roomPin = null;
         let playerId = null;
         let playerName = '';
-        let roomData = null;
+
+        // State Kuis
+        let roomState = {
+            status: 'lobby', // 'lobby' | 'question' | 'leaderboard' | 'finished'
+            currentQuestionIndex: 0,
+            questionStartTime: null,
+            questions: []
+        };
+
+        // Map/Array Peserta
+        // Struktur peserta: { id, name, score, correctCount, answeredCount, totalResponseTimeMs, lastAnsweredIndex, lastChoice, lastPointsEarned, lastResponseTimeSec, connected }
+        let playersMap = new Map();
         let playersList = [];
         let timerInterval = null;
-        let unsubscribeRoom = null;
-        let unsubscribePlayers = null;
 
-        // 5 Contoh Soal Bawaan Siap Main (20 Detik per Soal)
+        // 5 Soal Pilihan Ganda Bawaan (20 Detik per Soal)
         const DEFAULT_QUESTIONS = [
             {
                 question: "Apa ibu kota negara Indonesia yang baru di Pulau Kalimantan?",
@@ -517,8 +552,35 @@
 
         let hostQuestions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
 
-        // Fungsi Helper Notifikasi Toast (Menggantikan alert())
-        window.showToast = function(message, type = 'info') {
+        // Konfigurasi ICE Server STUN Google agar koneksi WebRTC lintas jaringan HP/Wi-Fi lancar
+        const PEER_CONFIG = {
+            debug: 1,
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' }
+                ]
+            }
+        };
+
+        // 2. INISIALISASI STATUS SERVER PEERJS SAAT HALAMAN DIMUAT
+        function checkNetworkAndPeerSupport() {
+            const badge = document.getElementById('connection-badge');
+            if (typeof Peer !== 'undefined') {
+                badge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span> <span class="text-emerald-200 font-bold">Server Siap (Online)</span>`;
+            } else if ('BroadcastChannel' in window) {
+                badge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> <span class="text-amber-200 font-bold">Mode Tab Lokal</span>`;
+                showToast("CDN PeerJS tidak terjangkau, beralih ke mode tab lokal.", "warning");
+            } else {
+                badge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> <span>Koneksi Terbatas</span>`;
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', checkNetworkAndPeerSupport);
+
+        // Fungsi Helper Notifikasi Toast
+        function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
             const colors = {
@@ -533,111 +595,160 @@
                 error: 'fa-triangle-exclamation',
                 warning: 'fa-bolt'
             };
-            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl border ${colors[type] || colors.info} transform transition-all duration-300 translate-y-0 opacity-100`;
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl border ${colors[type] || colors.info} transform transition-all duration-300`;
             toast.innerHTML = `<i class="fa-solid ${icons[type]} text-lg"></i><span class="text-sm font-semibold">${message}</span>`;
             container.appendChild(toast);
             setTimeout(() => {
                 toast.classList.add('opacity-0', '-translate-y-2');
                 setTimeout(() => toast.remove(), 300);
-            }, 3500);
-        };
-
-        // Inisialisasi Auth Sebelum Operasi Firestore (RULE 3)
-        async function initFirebase() {
-            const badge = document.getElementById('connection-badge');
-            if (!firebaseConfig) {
-                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> Mode Offline (Config tidak ditemukan)`;
-                return;
-            }
-            try {
-                app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-                currentUser = auth.currentUser;
-                isFirebaseReady = true;
-                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Terhubung Real-Time`;
-            } catch (err) {
-                console.error("Firebase Init Error:", err);
-                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> Gagal Terhubung`;
-                showToast("Gagal terhubung ke server real-time.", "error");
-            }
+            }, 3800);
         }
-
-        // Jalankan saat halaman dimuat
-        initFirebase();
 
         // Navigasi Antar Tampilan
         function switchView(viewId) {
             const views = ['view-landing', 'view-host-lobby', 'view-player-lobby', 'view-quiz-active', 'view-leaderboard'];
-            views.forEach(id => {
-                document.getElementById(id).classList.add('hidden');
-            });
+            views.forEach(id => document.getElementById(id).classList.add('hidden'));
             document.getElementById(viewId).classList.remove('hidden');
         }
 
-        window.confirmBackToHome = function() {
-            if (unsubscribeRoom) unsubscribeRoom();
-            if (unsubscribePlayers) unsubscribePlayers();
+        function cleanupConnections() {
             if (timerInterval) clearInterval(timerInterval);
+            if (reconnectTimeout) clearTimeout(reconnectTimeout);
+            if (hostConnection) {
+                try { hostConnection.close(); } catch (e) {}
+                hostConnection = null;
+            }
+            playerConnections.forEach(conn => {
+                try { conn.close(); } catch (e) {}
+            });
+            playerConnections.clear();
+            if (peer) {
+                try { peer.destroy(); } catch (e) {}
+                peer = null;
+            }
+            if (localChannel) {
+                try { localChannel.close(); } catch (e) {}
+                localChannel = null;
+            }
+        }
+
+        function confirmBackToHome() {
+            cleanupConnections();
             role = null;
             roomPin = null;
-            roomData = null;
+            playerId = null;
+            playersMap.clear();
             playersList = [];
+            checkNetworkAndPeerSupport();
             switchView('view-landing');
-        };
+        }
 
         // =====================================================================
-        // 2. LOGIKA HOST: MEMBUAT ROOM & MENGELOLA KUIS
+        // 3. MODE HOST: MEMBUAT ROOM PEERJS & MENGELOLA PESERTA
         // =====================================================================
-        document.getElementById('btn-create-room').addEventListener('click', async () => {
-            if (!isFirebaseReady || !currentUser) {
-                showToast("Server belum siap, tunggu sebentar...", "warning");
-                return;
-            }
+        document.getElementById('btn-create-room').addEventListener('click', () => {
             const btn = document.getElementById('btn-create-room');
             btn.disabled = true;
             btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Membuat Room...</span>`;
 
-            try {
-                // Generate PIN 6 digit acak
-                const generatedPin = Math.floor(100000 + Math.random() * 900000).toString();
-                roomPin = generatedPin;
-                role = 'host';
+            cleanupConnections();
+            role = 'host';
+            playersMap.clear();
+            playersList = [];
 
-                // Simpan ke Firestore menggunakan RULE 1: /artifacts/{appId}/public/data/{collectionName}
-                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'quiz_rooms', roomPin);
-                await setDoc(roomRef, {
-                    pin: roomPin,
-                    hostUid: currentUser.uid,
-                    status: 'lobby', // 'lobby' | 'question' | 'leaderboard' | 'finished'
-                    currentQuestionIndex: 0,
-                    questionStartTime: null,
-                    questions: hostQuestions,
-                    createdAt: Date.now()
+            // Generate 6 digit PIN acak
+            const generatedPin = Math.floor(100000 + Math.random() * 900000).toString();
+            roomPin = generatedPin;
+            const hostPeerId = `${ROOM_PREFIX}${roomPin}`;
+
+            roomState = {
+                status: 'lobby',
+                currentQuestionIndex: 0,
+                questionStartTime: null,
+                questions: JSON.parse(JSON.stringify(hostQuestions))
+            };
+
+            // Setup Fallback BroadcastChannel untuk tab lokal di browser yang sama
+            if ('BroadcastChannel' in window) {
+                localChannel = new BroadcastChannel(hostPeerId);
+                localChannel.onmessage = (event) => {
+                    handleHostIncomingMessage(event.data, null);
+                };
+            }
+
+            if (typeof Peer === 'undefined') {
+                // Jika PeerJS gagal dimuat, tetap jalan via BroadcastChannel lokal
+                setupHostLobbySuccess(btn);
+                return;
+            }
+
+            try {
+                peer = new Peer(hostPeerId, PEER_CONFIG);
+
+                peer.on('open', (id) => {
+                    document.getElementById('connection-badge').innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> <span class="text-emerald-200 font-bold">Host Aktif • PIN ${roomPin}</span>`;
+                    setupHostLobbySuccess(btn);
                 });
 
-                document.getElementById('host-room-pin').textContent = roomPin;
-                document.getElementById('host-question-count').textContent = hostQuestions.length;
-                
-                subscribeToRoomAndPlayers(roomPin);
-                switchView('view-host-lobby');
-                showToast(`Room ${roomPin} berhasil dibuat!`, "success");
+                peer.on('connection', (conn) => {
+                    conn.on('open', () => {
+                        conn.on('data', (data) => {
+                            handleHostIncomingMessage(data, conn);
+                        });
+                    });
+
+                    conn.on('close', () => {
+                        // Tandai peserta offline namun tetap simpan skornya
+                        for (let [pId, pConn] of playerConnections.entries()) {
+                            if (pConn === conn) {
+                                playerConnections.delete(pId);
+                                const p = playersMap.get(pId);
+                                if (p) {
+                                    p.connected = false;
+                                    syncSortedPlayersAndBroadcast();
+                                }
+                                break;
+                            }
+                        }
+                    });
+                });
+
+                peer.on('disconnected', () => {
+                    // Auto-reconnect ke signaling server PeerJS jika terputus sementara
+                    if (peer && !peer.destroyed) {
+                        peer.reconnect();
+                    }
+                });
+
+                peer.on('error', (err) => {
+                    console.error("Host Peer Error:", err);
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fa-solid fa-plus-circle"></i> <span>Buat Room Baru Sekarang</span>`;
+                    if (err.type === 'unavailable-id') {
+                        showToast("PIN bertabrakan, silakan klik Buat Room lagi.", "warning");
+                    } else {
+                        showToast("Gangguan koneksi server PeerJS. Mencoba memulihkan...", "error");
+                    }
+                });
             } catch (err) {
-                console.error("Create Room Error:", err);
-                showToast("Gagal membuat room kuis.", "error");
-            } finally {
+                console.error(err);
                 btn.disabled = false;
                 btn.innerHTML = `<i class="fa-solid fa-plus-circle"></i> <span>Buat Room Baru Sekarang</span>`;
+                showToast("Gagal menginisialisasi koneksi PeerJS.", "error");
             }
         });
 
-        window.copyRoomPin = function() {
+        function setupHostLobbySuccess(btn) {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-plus-circle"></i> <span>Buat Room Baru Sekarang</span>`;
+            document.getElementById('host-room-pin').textContent = roomPin;
+            document.getElementById('host-question-count').textContent = roomState.questions.length;
+            updatePlayersUI();
+            switchView('view-host-lobby');
+            showToast(`Room ${roomPin} aktif! Bagikan PIN kepada peserta.`, "success");
+        }
+
+        function copyRoomPin() {
             if (!roomPin) return;
             const tempInput = document.createElement('input');
             tempInput.value = roomPin;
@@ -645,19 +756,179 @@
             tempInput.select();
             document.execCommand('copy');
             document.body.removeChild(tempInput);
-            showToast(`PIN Room ${roomPin} disalin ke clipboard!`, "success");
-        };
+            showToast(`PIN Room ${roomPin} disalin!`, "success");
+        }
 
-        // =====================================================================
-        // 3. LOGIKA PESERTA: BERGABUNG KE ROOM
-        // =====================================================================
-        document.getElementById('form-join-room').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (!isFirebaseReady || !currentUser) {
-                showToast("Menghubungkan ke server, silakan coba lagi...", "warning");
-                return;
+        // Proses pesan masuk di sisi Host dari Peserta
+        function handleHostIncomingMessage(msg, conn) {
+            if (!msg || !msg.type) return;
+
+            if (msg.type === 'JOIN') {
+                // Cek kapasitas room
+                if (playersMap.size >= MAX_PLAYERS && !playersMap.has(msg.playerId)) {
+                    if (conn && conn.open) conn.send({ type: 'ERROR', message: 'Room sudah penuh (Maksimal 50 peserta).' });
+                    return;
+                }
+                if (roomState.status === 'finished') {
+                    if (conn && conn.open) conn.send({ type: 'ERROR', message: 'Kuis pada room ini sudah selesai.' });
+                    return;
+                }
+
+                const pId = msg.playerId;
+                const cleanName = String(msg.name || 'Peserta').trim().slice(0, 20);
+
+                if (conn) {
+                    playerConnections.set(pId, conn);
+                }
+
+                // Jika peserta reconnect dengan ID yang sama, pertahankan datanya
+                if (playersMap.has(pId)) {
+                    const existing = playersMap.get(pId);
+                    existing.name = cleanName;
+                    existing.connected = true;
+                } else {
+                    playersMap.set(pId, {
+                        id: pId,
+                        name: cleanName,
+                        score: 0,
+                        correctCount: 0,
+                        answeredCount: 0,
+                        totalResponseTimeMs: 0,
+                        lastAnsweredIndex: -1,
+                        lastChoice: -1,
+                        lastPointsEarned: 0,
+                        lastResponseTimeSec: 0,
+                        connected: true,
+                        joinedAt: Date.now()
+                    });
+                }
+
+                // Kirim konfirmasi JOIN_ACK + state terkini ke peserta tersebut
+                const ackPayload = {
+                    type: 'JOIN_ACK',
+                    roomState: getSanitizedRoomStateForPlayer(),
+                    players: getSortedPlayersArray()
+                };
+                if (conn && conn.open) conn.send(ackPayload);
+                if (localChannel) localChannel.postMessage(ackPayload);
+
+                syncSortedPlayersAndBroadcast();
+            } 
+            else if (msg.type === 'ANSWER') {
+                if (roomState.status !== 'question') return;
+                const p = playersMap.get(msg.playerId);
+                if (!p) return;
+
+                const qIdx = roomState.currentQuestionIndex;
+                // Abaikan jika sudah menjawab soal ini atau indeks soal tidak cocok
+                if (msg.questionIndex !== qIdx || p.lastAnsweredIndex === qIdx) return;
+
+                const currentQ = roomState.questions[qIdx];
+                const durationSec = currentQ.timeLimit || 20;
+                const durationMs = durationSec * 1000;
+                const now = Date.now();
+                // Hitung selisih waktu berdasarkan jam Host agar adil & anti-curang
+                const elapsedMs = Math.min(durationMs, Math.max(50, now - roomState.questionStartTime));
+                const choiceIndex = Number(msg.choiceIndex);
+
+                const isCorrect = (choiceIndex === currentQ.correctIndex);
+                let pointsEarned = 0;
+                if (isCorrect) {
+                    const speedRatio = Math.max(0, (durationMs - elapsedMs) / durationMs);
+                    pointsEarned = Math.round(500 + (500 * speedRatio));
+                }
+
+                p.score += pointsEarned;
+                if (isCorrect) p.correctCount += 1;
+                p.answeredCount += 1;
+                p.totalResponseTimeMs += elapsedMs;
+                p.lastAnsweredIndex = qIdx;
+                p.lastChoice = choiceIndex;
+                p.lastPointsEarned = pointsEarned;
+                p.lastResponseTimeSec = Number((elapsedMs / 1000).toFixed(2));
+
+                syncSortedPlayersAndBroadcast();
+
+                // Cek apakah seluruh peserta yang aktif sudah menjawab
+                const activePlayers = Array.from(playersMap.values()).filter(pl => pl.connected);
+                const answeredActive = activePlayers.filter(pl => pl.lastAnsweredIndex === qIdx);
+                if (activePlayers.length > 0 && answeredActive.length >= activePlayers.length) {
+                    setTimeout(() => {
+                        if (roomState.status === 'question' && roomState.currentQuestionIndex === qIdx) {
+                            hostForceEndQuestion();
+                        }
+                    }, 400);
+                }
             }
+        }
 
+        // Kick peserta oleh Host di Lobi
+        function hostKickPlayer(pId) {
+            if (role !== 'host') return;
+            const conn = playerConnections.get(pId);
+            if (conn && conn.open) {
+                conn.send({ type: 'KICKED', message: 'Kamu dikeluarkan dari room oleh Host.' });
+                setTimeout(() => conn.close(), 200);
+            }
+            playerConnections.delete(pId);
+            playersMap.delete(pId);
+            syncSortedPlayersAndBroadcast();
+            showToast("Peserta dikeluarkan dari room.", "info");
+        }
+
+        function getSortedPlayersArray() {
+            const list = Array.from(playersMap.values());
+            list.sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                if (a.totalResponseTimeMs !== b.totalResponseTimeMs) return a.totalResponseTimeMs - b.totalResponseTimeMs;
+                return a.joinedAt - b.joinedAt;
+            });
+            return list;
+        }
+
+        // Kirim state soal tanpa membocorkan kunci jawaban saat soal masih berjalan
+        function getSanitizedRoomStateForPlayer() {
+            const revealAnswer = (roomState.status === 'leaderboard' || roomState.status === 'finished');
+            return {
+                status: roomState.status,
+                currentQuestionIndex: roomState.currentQuestionIndex,
+                totalQuestions: roomState.questions.length,
+                questionStartTime: roomState.questionStartTime,
+                currentQuestion: roomState.questions[roomState.currentQuestionIndex] ? {
+                    question: roomState.questions[roomState.currentQuestionIndex].question,
+                    options: roomState.questions[roomState.currentQuestionIndex].options,
+                    timeLimit: roomState.questions[roomState.currentQuestionIndex].timeLimit || 20,
+                    correctIndex: revealAnswer ? roomState.questions[roomState.currentQuestionIndex].correctIndex : null
+                } : null
+            };
+        }
+
+        function broadcastToAllPlayers(payload) {
+            playerConnections.forEach((conn) => {
+                if (conn && conn.open) {
+                    try { conn.send(payload); } catch (e) {}
+                }
+            });
+            if (localChannel) {
+                try { localChannel.postMessage(payload); } catch (e) {}
+            }
+        }
+
+        function syncSortedPlayersAndBroadcast() {
+            playersList = getSortedPlayersArray();
+            updatePlayersUI();
+            broadcastToAllPlayers({
+                type: 'STATE_UPDATE',
+                roomState: getSanitizedRoomStateForPlayer(),
+                players: playersList
+            });
+        }
+
+        // =====================================================================
+        // 4. MODE PESERTA: BERGABUNG KE PEER HOST
+        // =====================================================================
+        document.getElementById('form-join-room').addEventListener('submit', (e) => {
+            e.preventDefault();
             const pinInput = document.getElementById('input-room-pin').value.trim();
             const nameInput = document.getElementById('input-player-name').value.trim();
 
@@ -670,105 +941,164 @@
                 return;
             }
 
-            const btn = document.getElementById('btn-join-submit');
-            btn.disabled = true;
-            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Memeriksa Room...</span>`;
-
-            try {
-                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'quiz_rooms', pinInput);
-                const roomSnap = await getDoc(roomRef);
-
-                if (!roomSnap.exists()) {
-                    showToast("Room dengan PIN tersebut tidak ditemukan!", "error");
-                    btn.disabled = false;
-                    btn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
-                    return;
-                }
-
-                const data = roomSnap.data();
-                if (data.status === 'finished') {
-                    showToast("Kuis pada room ini sudah selesai.", "warning");
-                    btn.disabled = false;
-                    btn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
-                    return;
-                }
-
-                // Daftarkan peserta ke sub-koleksi / koleksi pemain room
-                roomPin = pinInput;
-                role = 'player';
-                playerName = nameInput;
-                playerId = `${currentUser.uid}_${Date.now().toString().slice(-4)}`;
-
-                const playerDocRef = doc(db, 'artifacts', appId, 'public', 'data', `quiz_players_${roomPin}`, playerId);
-                await setDoc(playerDocRef, {
-                    id: playerId,
-                    name: playerName,
-                    score: 0,
-                    correctCount: 0,
-                    totalResponseTimeMs: 0,
-                    lastAnsweredIndex: -1,
-                    lastChoice: -1,
-                    lastPointsEarned: 0,
-                    joinedAt: Date.now()
-                });
-
-                document.getElementById('player-lobby-pin').textContent = roomPin;
-                document.getElementById('player-lobby-name').textContent = playerName;
-
-                subscribeToRoomAndPlayers(roomPin);
-                switchView('view-player-lobby');
-                showToast(`Berhasil bergabung ke Room ${roomPin}!`, "success");
-            } catch (err) {
-                console.error("Join Room Error:", err);
-                showToast("Terjadi kesalahan saat masuk room.", "error");
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
-            }
+            connectAsPlayer(pinInput, nameInput, false);
         });
 
-        // =====================================================================
-        // 4. REAL-TIME LISTENER (SINKRONISASI ROOM & 20+ PESERTA)
-        // =====================================================================
-        function subscribeToRoomAndPlayers(pin) {
-            if (unsubscribeRoom) unsubscribeRoom();
-            if (unsubscribePlayers) unsubscribePlayers();
+        function connectAsPlayer(pin, name, isReconnect = false) {
+            const btn = document.getElementById('btn-join-submit');
+            if (!isReconnect) {
+                btn.disabled = true;
+                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Menghubungkan ke Host...</span>`;
+                cleanupConnections();
+                playerId = 'p-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now().toString(36);
+            }
 
-            // Listener Dokumen Room
-            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'quiz_rooms', pin);
-            unsubscribeRoom = onSnapshot(roomRef, (docSnap) => {
-                if (!docSnap.exists()) return;
-                const prevStatus = roomData ? roomData.status : null;
-                const prevIndex = roomData ? roomData.currentQuestionIndex : -1;
-                roomData = docSnap.data();
+            role = 'player';
+            roomPin = pin;
+            playerName = name;
+            const targetHostPeerId = `${ROOM_PREFIX}${roomPin}`;
 
-                handleRoomStateChange(prevStatus, prevIndex);
-            }, (error) => {
-                console.error("Room Snapshot Error:", error);
-            });
+            // Setup Fallback BroadcastChannel untuk pengujian di tab browser yang sama
+            if ('BroadcastChannel' in window) {
+                if (!localChannel) {
+                    localChannel = new BroadcastChannel(targetHostPeerId);
+                    localChannel.onmessage = (event) => {
+                        handlePlayerIncomingMessage(event.data, btn);
+                    };
+                }
+                localChannel.postMessage({ type: 'JOIN', playerId, name: playerName });
+            }
 
-            // Listener Koleksi Peserta (RULE 2: Ambil semua dokumen tanpa query kompleks, sort di memori)
-            const playersCol = collection(db, 'artifacts', appId, 'public', 'data', `quiz_players_${pin}`);
-            unsubscribePlayers = onSnapshot(playersCol, (snapshot) => {
-                const list = [];
-                snapshot.forEach(doc => list.push(doc.data()));
-                
-                // Urutkan peringkat: Skor tertinggi -> Total waktu respons tercepat -> Waktu gabung
-                list.sort((a, b) => {
-                    if (b.score !== a.score) return b.score - a.score;
-                    if (a.totalResponseTimeMs !== b.totalResponseTimeMs) return a.totalResponseTimeMs - b.totalResponseTimeMs;
-                    return a.joinedAt - b.joinedAt;
+            if (typeof Peer === 'undefined') {
+                setTimeout(() => {
+                    if (btn.disabled) {
+                        btn.disabled = false;
+                        btn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
+                        showToast("PeerJS tidak tersedia dan tidak ada room di tab lokal.", "error");
+                    }
+                }, 2000);
+                return;
+            }
+
+            try {
+                if (peer) {
+                    try { peer.destroy(); } catch (e) {}
+                }
+                peer = new Peer(PEER_CONFIG);
+
+                let connectionTimer = setTimeout(() => {
+                    if (!hostConnection || !hostConnection.open) {
+                        btn.disabled = false;
+                        btn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
+                        showToast(`Room PIN ${roomPin} tidak ditemukan atau Host belum aktif.`, "error");
+                    }
+                }, 9000);
+
+                peer.on('open', () => {
+                    hostConnection = peer.connect(targetHostPeerId, { reliable: true });
+
+                    hostConnection.on('open', () => {
+                        clearTimeout(connectionTimer);
+                        document.getElementById('connection-badge').innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> <span class="text-emerald-200 font-bold">Terhubung • PIN ${roomPin}</span>`;
+                        hostConnection.send({
+                            type: 'JOIN',
+                            playerId: playerId,
+                            name: playerName
+                        });
+                    });
+
+                    hostConnection.on('data', (data) => {
+                        handlePlayerIncomingMessage(data, btn);
+                    });
+
+                    hostConnection.on('close', () => {
+                        document.getElementById('connection-badge').innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span> <span class="text-amber-200 font-bold">Menghubungkan Ulang...</span>`;
+                        if (role === 'player' && roomState.status !== 'finished') {
+                            showToast("Koneksi terputus sementara, mencoba menyambung ulang...", "warning");
+                            reconnectTimeout = setTimeout(() => connectAsPlayer(roomPin, playerName, true), 2500);
+                        }
+                    });
+
+                    hostConnection.on('error', (err) => {
+                        clearTimeout(connectionTimer);
+                        btn.disabled = false;
+                        btn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
+                        showToast("Gagal terhubung ke perangkat Host.", "error");
+                    });
                 });
 
-                playersList = list;
-                updatePlayersUI();
-            }, (error) => {
-                console.error("Players Snapshot Error:", error);
-            });
+                peer.on('error', (err) => {
+                    clearTimeout(connectionTimer);
+                    btn.disabled = false;
+                    btn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
+                    if (err.type === 'peer-unavailable') {
+                        showToast(`PIN Room ${roomPin} tidak ditemukan! Periksa kembali angka PIN dari Host.`, "error");
+                    } else {
+                        showToast("Terjadi gangguan jaringan saat menghubungkan ke room.", "error");
+                    }
+                });
+            } catch (err) {
+                btn.disabled = false;
+                btn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
+                showToast("Gagal memulai koneksi.", "error");
+            }
         }
 
+        function handlePlayerIncomingMessage(msg, joinBtn) {
+            if (!msg || !msg.type) return;
+
+            if (msg.type === 'ERROR') {
+                if (joinBtn) {
+                    joinBtn.disabled = false;
+                    joinBtn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
+                }
+                showToast(msg.message || "Gagal masuk room.", "error");
+                return;
+            }
+
+            if (msg.type === 'KICKED') {
+                showToast(msg.message || "Kamu dikeluarkan dari room.", "error");
+                confirmBackToHome();
+                return;
+            }
+
+            if (msg.type === 'JOIN_ACK') {
+                if (joinBtn) {
+                    joinBtn.disabled = false;
+                    joinBtn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
+                }
+                document.getElementById('player-lobby-pin').textContent = roomPin;
+                document.getElementById('player-lobby-name').textContent = playerName;
+                showToast(`Berhasil bergabung ke Room ${roomPin}!`, "success");
+            }
+
+            if (msg.type === 'JOIN_ACK' || msg.type === 'STATE_UPDATE') {
+                const prevStatus = roomState.status;
+                const prevIndex = roomState.currentQuestionIndex;
+
+                // Hitung offset waktu antara perangkat peserta dan Host agar timer 20 detik presisi
+                const incomingState = msg.roomState;
+                roomState = {
+                    status: incomingState.status,
+                    currentQuestionIndex: incomingState.currentQuestionIndex,
+                    totalQuestions: incomingState.totalQuestions,
+                    questionStartTime: incomingState.questionStartTime,
+                    questions: []
+                };
+                if (incomingState.currentQuestion) {
+                    roomState.questions[incomingState.currentQuestionIndex] = incomingState.currentQuestion;
+                }
+
+                playersList = msg.players || [];
+                updatePlayersUI();
+                handleStateTransition(prevStatus, prevIndex);
+            }
+        }
+
+        // =====================================================================
+        // 5. SINKRONISASI UI & KONTROL ALUR PERMAINAN
+        // =====================================================================
         function updatePlayersUI() {
-            // 1. Update tampilan Lobby Host & Peserta
             document.getElementById('lobby-player-count').textContent = playersList.length;
             document.getElementById('player-lobby-total').textContent = playersList.length;
 
@@ -781,25 +1111,31 @@
                     </div>`;
             } else {
                 grid.innerHTML = playersList.map((p, idx) => `
-                    <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 flex items-center gap-2.5 shadow-sm animate-fadeIn">
-                        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                            ${idx + 1}
+                    <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 flex items-center justify-between gap-2 shadow-sm">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                                ${idx + 1}
+                            </div>
+                            <span class="font-bold text-slate-800 text-sm truncate">${escapeHtml(p.name)}</span>
                         </div>
-                        <span class="font-bold text-slate-800 text-sm truncate">${escapeHtml(p.name)}</span>
+                        ${role === 'host' ? `
+                            <button onclick="hostKickPlayer('${p.id}')" title="Keluarkan peserta" class="text-slate-400 hover:text-rose-600 p-1 transition shrink-0">
+                                <i class="fa-solid fa-xmark text-xs"></i>
+                            </button>
+                        ` : ''}
                     </div>
                 `).join('');
             }
 
-            // 2. Jika sedang di layar soal aktif, update statistik jumlah jawaban masuk
-            if (roomData && roomData.status === 'question') {
-                const qIdx = roomData.currentQuestionIndex;
+            // Update statistik live saat pertanyaan berlangsung
+            if (roomState.status === 'question') {
+                const qIdx = roomState.currentQuestionIndex;
                 const answeredPlayers = playersList.filter(p => p.lastAnsweredIndex === qIdx);
-                
+
                 if (role === 'host') {
-                    document.getElementById('quiz-right-stat-label').textContent = 'Sudah Menjawab';
+                    document.getElementById('quiz-right-stat-label').textContent = 'Peserta Menjawab';
                     document.getElementById('quiz-right-stat-value').textContent = `${answeredPlayers.length} / ${playersList.length}`;
-                    
-                    // Tampilkan distribusi pilihan A, B, C, D secara live untuk Host
+
                     const counts = [0, 0, 0, 0];
                     answeredPlayers.forEach(p => {
                         if (p.lastChoice >= 0 && p.lastChoice <= 3) counts[p.lastChoice]++;
@@ -809,116 +1145,109 @@
                         badge.classList.remove('hidden');
                         badge.textContent = `${counts[i]} pilih`;
                     }
-
-                    // Otomatis akhiri soal jika semua peserta (minimal 1) sudah menjawab
-                    if (playersList.length > 0 && answeredPlayers.length >= playersList.length) {
-                        hostForceEndQuestion();
-                    }
                 } else if (role === 'player') {
                     const me = playersList.find(p => p.id === playerId);
                     document.getElementById('quiz-right-stat-label').textContent = 'Skor Kamu';
-                    document.getElementById('quiz-right-stat-value').textContent = me ? `${me.score} pts` : '0 pts';
+                    document.getElementById('quiz-right-stat-value').textContent = me ? `${me.score.toLocaleString('id-ID')} pts` : '0 pts';
                 }
             }
 
-            // 3. Jika sedang di layar leaderboard, perbarui papan peringkat
-            if (roomData && (roomData.status === 'leaderboard' || roomData.status === 'finished')) {
+            if (roomState.status === 'leaderboard' || roomState.status === 'finished') {
                 renderLeaderboard();
             }
         }
 
-        // =====================================================================
-        // 5. KONTROL JALANNYA PERTANYAAN & TIMER 20 DETIK
-        // =====================================================================
-        function handleRoomStateChange(prevStatus, prevIndex) {
-            if (!roomData) return;
-
-            if (roomData.status === 'lobby') {
+        function handleStateTransition(prevStatus, prevIndex) {
+            if (roomState.status === 'lobby') {
                 switchView(role === 'host' ? 'view-host-lobby' : 'view-player-lobby');
-            } 
-            else if (roomData.status === 'question') {
+            } else if (roomState.status === 'question') {
                 switchView('view-quiz-active');
-                if (prevStatus !== 'question' || prevIndex !== roomData.currentQuestionIndex) {
+                if (prevStatus !== 'question' || prevIndex !== roomState.currentQuestionIndex) {
                     setupQuestionScreen();
                 }
-            } 
-            else if (roomData.status === 'leaderboard' || roomData.status === 'finished') {
+            } else if (roomState.status === 'leaderboard' || roomState.status === 'finished') {
                 if (timerInterval) clearInterval(timerInterval);
                 switchView('view-leaderboard');
                 renderLeaderboard();
-                if (roomData.status === 'finished' && prevStatus !== 'finished') {
+                if (roomState.status === 'finished' && prevStatus !== 'finished') {
                     triggerConfetti();
                 }
             }
         }
 
-        window.hostStartQuiz = async function() {
+        function hostStartQuiz() {
+            if (role !== 'host') return;
             if (playersList.length === 0) {
                 showToast("Minimal harus ada 1 peserta yang bergabung untuk memulai!", "warning");
                 return;
             }
-            await startQuestionByIndex(0);
-        };
+            startQuestionByIndex(0);
+        }
 
-        window.hostNextQuestion = async function() {
-            const nextIdx = roomData.currentQuestionIndex + 1;
-            if (nextIdx < roomData.questions.length) {
-                await startQuestionByIndex(nextIdx);
+        function hostNextQuestion() {
+            if (role !== 'host') return;
+            const nextIdx = roomState.currentQuestionIndex + 1;
+            if (nextIdx < roomState.questions.length) {
+                startQuestionByIndex(nextIdx);
             } else {
-                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'quiz_rooms', roomPin);
-                await updateDoc(roomRef, { status: 'finished' });
-            }
-        };
-
-        async function startQuestionByIndex(index) {
-            try {
-                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'quiz_rooms', roomPin);
-                await updateDoc(roomRef, {
-                    status: 'question',
-                    currentQuestionIndex: index,
-                    questionStartTime: Date.now()
-                });
-            } catch (err) {
-                console.error("Start Question Error:", err);
-                showToast("Gagal memulai pertanyaan.", "error");
+                hostShowFinalPodium();
             }
         }
 
-        window.hostForceEndQuestion = async function() {
-            if (role !== 'host' || !roomData || roomData.status !== 'question') return;
-            try {
-                const isLast = roomData.currentQuestionIndex >= roomData.questions.length - 1;
-                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'quiz_rooms', roomPin);
-                await updateDoc(roomRef, {
-                    status: isLast ? 'finished' : 'leaderboard'
-                });
-            } catch (err) {
-                console.error("End Question Error:", err);
-            }
-        };
+        function hostShowFinalPodium() {
+            if (role !== 'host') return;
+            roomState.status = 'finished';
+            syncSortedPlayersAndBroadcast();
+            switchView('view-leaderboard');
+            renderLeaderboard();
+            triggerConfetti();
+        }
+
+        function startQuestionByIndex(index) {
+            roomState.status = 'question';
+            roomState.currentQuestionIndex = index;
+            roomState.questionStartTime = Date.now();
+
+            syncSortedPlayersAndBroadcast();
+            switchView('view-quiz-active');
+            setupQuestionScreen();
+        }
+
+        function hostForceEndQuestion() {
+            if (role !== 'host' || roomState.status !== 'question') return;
+            if (timerInterval) clearInterval(timerInterval);
+
+            const isLast = roomState.currentQuestionIndex >= roomState.questions.length - 1;
+            roomState.status = isLast ? 'finished' : 'leaderboard';
+
+            syncSortedPlayersAndBroadcast();
+            switchView('view-leaderboard');
+            renderLeaderboard();
+            if (isLast) triggerConfetti();
+        }
 
         function setupQuestionScreen() {
-            const qIdx = roomData.currentQuestionIndex;
-            const totalQ = roomData.questions.length;
-            const currentQ = roomData.questions[qIdx];
+            const qIdx = roomState.currentQuestionIndex;
+            const totalQ = role === 'host' ? roomState.questions.length : (roomState.totalQuestions || 5);
+            const currentQ = roomState.questions[qIdx];
+            if (!currentQ) return;
+
             const timeLimit = currentQ.timeLimit || 20;
 
             document.getElementById('quiz-progress-badge').textContent = `Soal ${qIdx + 1} / ${totalQ}`;
             document.getElementById('quiz-role-badge').textContent = role === 'host' ? 'Layar Utama Host' : `Peserta: ${playerName}`;
             document.getElementById('quiz-question-text').textContent = currentQ.question;
 
-            // Render 4 pilihan jawaban
             for (let i = 0; i < 4; i++) {
                 document.getElementById(`opt-text-${i}`).textContent = currentQ.options[i];
                 const btn = document.getElementById(`opt-btn-${i}`);
                 btn.classList.remove('ring-4', 'ring-white', 'scale-[1.02]');
-                
+
                 if (role === 'host') {
-                    btn.disabled = true; // Host tidak ikut menjawab, hanya memantau
+                    btn.disabled = true;
                     document.getElementById(`opt-count-${i}`).classList.remove('hidden');
                     document.getElementById(`opt-count-${i}`).textContent = '0 pilih';
                 } else {
-                    // Cek apakah peserta sudah menjawab soal ini sebelumnya (jika refresh)
                     const me = playersList.find(p => p.id === playerId);
                     const alreadyAnswered = me && me.lastAnsweredIndex === qIdx;
                     btn.disabled = alreadyAnswered;
@@ -926,7 +1255,6 @@
                 }
             }
 
-            // Atur visibilitas panel kontrol host vs feedback peserta
             const feedbackBox = document.getElementById('player-answer-feedback');
             const hostControls = document.getElementById('host-active-controls');
 
@@ -944,7 +1272,7 @@
             }
 
             updatePlayersUI();
-            startSynchronizedTimer(roomData.questionStartTime, timeLimit);
+            startSynchronizedTimer(roomState.questionStartTime, timeLimit);
         }
 
         function startSynchronizedTimer(startTimeMs, durationSec) {
@@ -953,10 +1281,11 @@
             const timerSecEl = document.getElementById('quiz-timer-seconds');
             const timerBoxEl = document.getElementById('quiz-timer-box');
             const timerBarEl = document.getElementById('quiz-timer-bar');
+            const localStart = startTimeMs || Date.now();
 
             const tick = () => {
                 const now = Date.now();
-                const elapsedSec = (now - startTimeMs) / 1000;
+                const elapsedSec = Math.max(0, (now - localStart) / 1000);
                 const remaining = Math.max(0, durationSec - elapsedSec);
                 const ceilRemaining = Math.ceil(remaining);
 
@@ -972,11 +1301,9 @@
 
                 if (remaining <= 0) {
                     clearInterval(timerInterval);
-                    // Nonaktifkan tombol peserta saat waktu habis
                     document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
-                    
-                    // Host otomatis memindahkan status ke leaderboard setelah waktu 20 detik habis
-                    if (role === 'host' && roomData && roomData.status === 'question') {
+
+                    if (role === 'host' && roomState.status === 'question') {
                         hostForceEndQuestion();
                     }
                 }
@@ -987,24 +1314,15 @@
         }
 
         // =====================================================================
-        // 6. PENGIRIMAN JAWABAN & PERHITUNGAN SKOR BERBASIS KECEPATAN
+        // 6. PENGIRIMAN JAWABAN OLEH PESERTA
         // =====================================================================
-        window.submitPlayerAnswer = async function(choiceIndex) {
-            if (role !== 'player' || !roomData || roomData.status !== 'question') return;
+        function submitPlayerAnswer(choiceIndex) {
+            if (role !== 'player' || roomState.status !== 'question') return;
 
-            const qIdx = roomData.currentQuestionIndex;
-            const currentQ = roomData.questions[qIdx];
-            const durationSec = currentQ.timeLimit || 20;
-            const now = Date.now();
-            const elapsedMs = Math.max(0, now - roomData.questionStartTime);
-            const durationMs = durationSec * 1000;
+            const qIdx = roomState.currentQuestionIndex;
+            const elapsedSec = Math.max(0.05, (Date.now() - (roomState.questionStartTime || Date.now())) / 1000);
 
-            if (elapsedMs > durationMs + 500) {
-                showToast("Waktu sudah habis!", "warning");
-                return;
-            }
-
-            // Kunci semua tombol pilihan ganda segera setelah diklik
+            // Kunci tombol segera setelah diklik
             document.querySelectorAll('.option-btn').forEach((btn, idx) => {
                 btn.disabled = true;
                 if (idx === choiceIndex) {
@@ -1012,58 +1330,77 @@
                 }
             });
 
-            // Hitung skor berbasis kecepatan:
-            // Jawaban benar mendapat 500 poin dasar + hingga 500 poin bonus kecepatan (maksimal 1000 poin/soal)
-            const isCorrect = (choiceIndex === currentQ.correctIndex);
-            let pointsEarned = 0;
-            if (isCorrect) {
-                const speedRatio = Math.max(0, (durationMs - elapsedMs) / durationMs);
-                pointsEarned = Math.round(500 + (500 * speedRatio));
-            }
-
-            // Tampilkan feedback cepat di layar peserta
+            // Tampilkan feedback status terkunci
             const feedbackBox = document.getElementById('player-answer-feedback');
             feedbackBox.classList.remove('hidden');
-            document.getElementById('feedback-icon').textContent = '🚀';
-            document.getElementById('feedback-title').textContent = `Pilihan ${['A', 'B', 'C', 'D'][choiceIndex]} Terkirim dalam ${(elapsedMs / 1000).toFixed(2)} detik!`;
-            document.getElementById('feedback-subtitle').textContent = 'Menunggu waktu habis untuk melihat apakah jawabanmu benar & peringkatmu...';
+            document.getElementById('feedback-icon').textContent = '🔒';
+            document.getElementById('feedback-title').textContent = `Jawaban ${['A', 'B', 'C', 'D'][choiceIndex]} Terkunci! (${elapsedSec.toFixed(2)} detik)`;
+            document.getElementById('feedback-subtitle').textContent = 'Menunggu peserta lain atau waktu 20 detik selesai...';
 
-            try {
-                const me = playersList.find(p => p.id === playerId) || { score: 0, correctCount: 0, totalResponseTimeMs: 0 };
-                const playerDocRef = doc(db, 'artifacts', appId, 'public', 'data', `quiz_players_${roomPin}`, playerId);
-                
-                await updateDoc(playerDocRef, {
-                    score: (me.score || 0) + pointsEarned,
-                    correctCount: (me.correctCount || 0) + (isCorrect ? 1 : 0),
-                    totalResponseTimeMs: (me.totalResponseTimeMs || 0) + elapsedMs,
-                    lastAnsweredIndex: qIdx,
-                    lastChoice: choiceIndex,
-                    lastPointsEarned: pointsEarned,
-                    lastResponseTimeSec: Number((elapsedMs / 1000).toFixed(2))
-                });
-            } catch (err) {
-                console.error("Submit Answer Error:", err);
-                showToast("Gagal mengirim jawaban.", "error");
+            const payload = {
+                type: 'ANSWER',
+                playerId: playerId,
+                questionIndex: qIdx,
+                choiceIndex: choiceIndex
+            };
+
+            if (hostConnection && hostConnection.open) {
+                hostConnection.send(payload);
             }
-        };
+            if (localChannel) {
+                localChannel.postMessage(payload);
+            }
+        }
 
         // =====================================================================
-        // 7. RENDER LEADERBOARD / PODIUM JUARA 1, 2, 3 & PERINGKAT 4-20+
+        // 7. RENDER PODIUM JUARA 1, 2, 3 & TABEL PERINGKAT LENGKAP
         // =====================================================================
         function renderLeaderboard() {
-            if (!roomData) return;
+            const isFinished = (roomState.status === 'finished');
+            const qIdx = roomState.currentQuestionIndex;
+            const currentQ = roomState.questions[qIdx];
 
-            const isFinished = roomData.status === 'finished';
-            const qIdx = roomData.currentQuestionIndex;
-            const currentQ = roomData.questions[qIdx];
-            const correctLetter = ['A', 'B', 'C', 'D'][currentQ.correctIndex];
-            const correctText = currentQ.options[currentQ.correctIndex];
+            let correctLetter = '-';
+            let correctText = '-';
+            if (currentQ && typeof currentQ.correctIndex === 'number') {
+                correctLetter = ['A', 'B', 'C', 'D'][currentQ.correctIndex];
+                correctText = currentQ.options[currentQ.correctIndex];
+            }
 
-            document.getElementById('leaderboard-badge').textContent = isFinished ? '🏆 HASIL AKHIR KUIS 🏆' : `Klasemen Setelah Soal ${qIdx + 1}`;
+            document.getElementById('leaderboard-badge').textContent = isFinished ? '🏆 PODIUM AKHIR & HASIL KUIS 🏆' : `Klasemen Setelah Soal ${qIdx + 1}`;
             document.getElementById('leaderboard-title').textContent = isFinished ? 'Selamat Kepada Para Juara!' : 'Peringkat Tercepat & Tertinggi';
             document.getElementById('correct-answer-reveal').innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> Jawaban Benar: <strong>${correctLetter}. ${escapeHtml(correctText)}</strong>`;
 
-            // Isi Podium Juara 1, 2, 3
+            // Banner Hasil Pribadi Peserta (Benar/Salah, Poin, Peringkat)
+            const playerBanner = document.getElementById('player-round-result-banner');
+            if (role === 'player') {
+                const myRankIndex = playersList.findIndex(p => p.id === playerId);
+                const me = myRankIndex >= 0 ? playersList[myRankIndex] : null;
+                if (me) {
+                    playerBanner.classList.remove('hidden', 'bg-emerald-600', 'bg-rose-600', 'bg-slate-700');
+                    document.getElementById('player-round-rank').textContent = `#${myRankIndex + 1}`;
+                    if (me.lastAnsweredIndex === qIdx && me.lastPointsEarned > 0) {
+                        playerBanner.classList.add('bg-emerald-600');
+                        document.getElementById('player-round-icon').textContent = '🎉';
+                        document.getElementById('player-round-status').textContent = 'Jawaban Benar!';
+                        document.getElementById('player-round-detail').textContent = `+${me.lastPointsEarned} poin (${me.lastResponseTimeSec} detik) • Total: ${me.score.toLocaleString('id-ID')} pts`;
+                    } else if (me.lastAnsweredIndex === qIdx) {
+                        playerBanner.classList.add('bg-rose-600');
+                        document.getElementById('player-round-icon').textContent = '❌';
+                        document.getElementById('player-round-status').textContent = 'Jawaban Kurang Tepat';
+                        document.getElementById('player-round-detail').textContent = `+0 poin • Total Skor: ${me.score.toLocaleString('id-ID')} pts`;
+                    } else {
+                        playerBanner.classList.add('bg-slate-700');
+                        document.getElementById('player-round-icon').textContent = '⏳';
+                        document.getElementById('player-round-status').textContent = 'Waktu Habis (Tidak Menjawab)';
+                        document.getElementById('player-round-detail').textContent = `+0 poin • Total Skor: ${me.score.toLocaleString('id-ID')} pts`;
+                    }
+                }
+            } else {
+                playerBanner.classList.add('hidden');
+            }
+
+            // Podium Top 3
             const top1 = playersList[0];
             const top2 = playersList[1];
             const top3 = playersList[2];
@@ -1077,19 +1414,19 @@
             document.getElementById('podium-3-name').textContent = top3 ? top3.name : '-';
             document.getElementById('podium-3-score').textContent = top3 ? `${top3.score.toLocaleString('id-ID')} pts` : '0 pts';
 
-            // Render Daftar Peringkat Lengkap (1 sampai 20+)
+            // Daftar Peringkat Lengkap (1 sampai 20+ dengan rata-rata waktu)
             const listContainer = document.getElementById('leaderboard-list');
             listContainer.innerHTML = playersList.map((p, index) => {
                 const rank = index + 1;
                 const isMe = (role === 'player' && p.id === playerId);
-                
-                // Status jawaban pada soal terakhir
-                let statusBadge = `<span class="text-xs bg-slate-100 text-slate-500 px-2.5 py-1 rounded-lg font-medium">Tidak menjawab</span>`;
+                const avgTimeSec = p.answeredCount > 0 ? ((p.totalResponseTimeMs / p.answeredCount) / 1000).toFixed(2) : '-';
+
+                let statusBadge = `<span class="text-xs bg-slate-100 text-slate-500 px-2.5 py-0.5 rounded-lg font-medium">Tidak menjawab</span>`;
                 if (p.lastAnsweredIndex === qIdx) {
                     if (p.lastPointsEarned > 0) {
-                        statusBadge = `<span class="text-xs bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-lg font-bold">+${p.lastPointsEarned} pts (${p.lastResponseTimeSec}d)</span>`;
+                        statusBadge = `<span class="text-xs bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-lg font-bold">+${p.lastPointsEarned} pts (${p.lastResponseTimeSec}d)</span>`;
                     } else {
-                        statusBadge = `<span class="text-xs bg-rose-100 text-rose-700 px-2.5 py-1 rounded-lg font-bold">Salah (${p.lastResponseTimeSec}d)</span>`;
+                        statusBadge = `<span class="text-xs bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-lg font-bold">Salah (${p.lastResponseTimeSec}d)</span>`;
                     }
                 }
 
@@ -1109,7 +1446,10 @@
                                     <span>${escapeHtml(p.name)}</span>
                                     ${isMe ? '<span class="text-[10px] uppercase bg-indigo-600 text-white px-2 py-0.5 rounded-full">Kamu</span>' : ''}
                                 </div>
-                                <div class="mt-0.5">${statusBadge}</div>
+                                <div class="mt-0.5 flex flex-wrap items-center gap-2">
+                                    ${statusBadge}
+                                    <span class="text-[11px] text-slate-400">Rata-rata: ${avgTimeSec}d</span>
+                                </div>
                             </div>
                         </div>
                         <div class="text-right shrink-0 ml-3">
@@ -1120,18 +1460,21 @@
                 `;
             }).join('');
 
-            // Kontrol Host di Layar Leaderboard
+            // Kontrol Host
             const hostControls = document.getElementById('host-leaderboard-controls');
             const btnNext = document.getElementById('btn-next-question');
+            const btnFinalPodium = document.getElementById('btn-show-final-podium');
             const btnFinish = document.getElementById('btn-finish-quiz');
 
             if (role === 'host') {
                 hostControls.classList.remove('hidden');
                 if (isFinished) {
                     btnNext.classList.add('hidden');
+                    btnFinalPodium.classList.add('hidden');
                     btnFinish.classList.remove('hidden');
                 } else {
                     btnNext.classList.remove('hidden');
+                    btnFinalPodium.classList.remove('hidden');
                     btnFinish.classList.add('hidden');
                 }
             } else {
@@ -1141,28 +1484,24 @@
 
         function triggerConfetti() {
             if (typeof confetti === 'function') {
-                confetti({
-                    particleCount: 120,
-                    spread: 80,
-                    origin: { y: 0.6 }
-                });
+                confetti({ particleCount: 130, spread: 85, origin: { y: 0.6 } });
             }
         }
 
         // =====================================================================
-        // 8. EDITOR SOAL CEPAT UNTUK HOST
+        // 8. EDITOR SOAL CEPAT + EKSPOR / IMPOR JSON (KHUSUS HOST)
         // =====================================================================
         let tempEditedQuestions = [];
 
-        window.openQuestionEditorModal = function() {
+        function openQuestionEditorModal() {
             tempEditedQuestions = JSON.parse(JSON.stringify(hostQuestions));
             renderEditorList();
             document.getElementById('modal-question-editor').classList.remove('hidden');
-        };
+        }
 
-        window.closeQuestionEditorModal = function() {
+        function closeQuestionEditorModal() {
             document.getElementById('modal-question-editor').classList.add('hidden');
-        };
+        }
 
         function renderEditorList() {
             const container = document.getElementById('editor-questions-list');
@@ -1209,16 +1548,16 @@
             `).join('');
         }
 
-        window.updateTempQuestionField = function(qIdx, field, value) {
+        function updateTempQuestionField(qIdx, field, value) {
             tempEditedQuestions[qIdx][field] = value;
             if (field === 'correctIndex') renderEditorList();
-        };
+        }
 
-        window.updateTempOption = function(qIdx, optIdx, value) {
+        function updateTempOption(qIdx, optIdx, value) {
             tempEditedQuestions[qIdx].options[optIdx] = value;
-        };
+        }
 
-        window.addNewQuestionToEditor = function() {
+        function addNewQuestionToEditor() {
             tempEditedQuestions.push({
                 question: "Pertanyaan baru...",
                 options: ["Pilihan A", "Pilihan B", "Pilihan C", "Pilihan D"],
@@ -1226,22 +1565,68 @@
                 timeLimit: 20
             });
             renderEditorList();
-        };
+        }
 
-        window.deleteTempQuestion = function(qIdx) {
+        function deleteTempQuestion(qIdx) {
             if (tempEditedQuestions.length <= 1) return;
             tempEditedQuestions.splice(qIdx, 1);
             renderEditorList();
-        };
+        }
 
-        window.resetDefaultQuestions = function() {
+        function resetDefaultQuestions() {
             tempEditedQuestions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
             renderEditorList();
             showToast("Soal dikembalikan ke contoh bawaan.", "info");
-        };
+        }
 
-        window.saveEditedQuestions = async function() {
-            // Validasi sederhana
+        function exportQuestionsJSON() {
+            const dataStr = JSON.stringify(tempEditedQuestions, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `bank-soal-kuiscepat-${Date.now()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("File JSON bank soal berhasil diunduh!", "success");
+        }
+
+        function importQuestionsJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!Array.isArray(parsed) || parsed.length === 0) {
+                        throw new Error("Format array soal tidak valid.");
+                    }
+                    const sanitized = parsed.map((item, i) => {
+                        if (!item.question || !Array.isArray(item.options) || item.options.length < 4) {
+                            throw new Error(`Struktur soal ke-${i + 1} tidak lengkap.`);
+                        }
+                        return {
+                            question: String(item.question),
+                            options: item.options.slice(0, 4).map(String),
+                            correctIndex: Math.min(3, Math.max(0, Number(item.correctIndex) || 0)),
+                            timeLimit: Math.min(120, Math.max(5, Number(item.timeLimit) || 20))
+                        };
+                    });
+                    tempEditedQuestions = sanitized;
+                    renderEditorList();
+                    showToast(`Berhasil mengimpor ${sanitized.length} soal dari JSON!`, "success");
+                } catch (err) {
+                    showToast("File JSON tidak valid: " + err.message, "error");
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function saveEditedQuestions() {
             for (let i = 0; i < tempEditedQuestions.length; i++) {
                 if (!tempEditedQuestions[i].question.trim()) {
                     showToast(`Teks pertanyaan pada Soal #${i + 1} tidak boleh kosong!`, "error");
@@ -1250,24 +1635,19 @@
             }
 
             hostQuestions = JSON.parse(JSON.stringify(tempEditedQuestions));
+            roomState.questions = JSON.parse(JSON.stringify(hostQuestions));
             document.getElementById('host-question-count').textContent = hostQuestions.length;
 
-            if (roomPin && isFirebaseReady) {
-                try {
-                    const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'quiz_rooms', roomPin);
-                    await updateDoc(roomRef, { questions: hostQuestions });
-                    showToast("Daftar soal berhasil diperbarui!", "success");
-                } catch (err) {
-                    console.error("Save Questions Error:", err);
-                    showToast("Gagal menyimpan soal ke server.", "error");
-                }
+            if (role === 'host') {
+                syncSortedPlayersAndBroadcast();
             }
+            showToast("Daftar soal berhasil disimpan!", "success");
             closeQuestionEditorModal();
-        };
+        }
 
         // Helper Sanitasi HTML
         function escapeHtml(str) {
-            if (!str) return '';
+            if (str === null || str === undefined) return '';
             return String(str)
                 .replace(/&/g, "&amp;")
                 .replace(/</g, "&lt;")
