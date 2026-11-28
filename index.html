@@ -126,7 +126,7 @@
                                 <input type="text" id="input-player-name" maxlength="20" placeholder="Masukkan namamu..." required
                                     class="w-full text-lg font-bold py-4 px-4 rounded-2xl bg-slate-100 border-2 border-slate-200 focus:border-indigo-600 focus:bg-white focus:outline-none transition">
                                 <p class="text-[11px] text-slate-400 mt-1.5">
-                                    <i class="fa-solid fa-circle-info text-indigo-500 mr-1"></i> Jika sempat keluar, masuk lagi dengan <strong>nama yang persis sama</strong> agar poinmu kembali utuh.
+                                    <i class="fa-solid fa-circle-info text-indigo-500 mr-1"></i> Aman di-refresh dan jika keluar lalu masuk lagi dengan <strong>nama yang sama</strong>, poinmu tetap utuh.
                                 </p>
                             </div>
                             <button type="submit" id="btn-join-submit"
@@ -155,11 +155,11 @@
                             </div>
                             <div class="flex items-center gap-2.5 text-slate-200">
                                 <i class="fa-solid fa-check-circle text-emerald-400"></i>
-                                <span>Auto-reconnect di server yang sama jika terputus</span>
+                                <span>Tidak terkeluar meskipun browser di-reload</span>
                             </div>
                             <div class="flex items-center gap-2.5 text-slate-200">
                                 <i class="fa-solid fa-check-circle text-emerald-400"></i>
-                                <span>Poin peserta tersimpan otomatis berdasarkan nama</span>
+                                <span>Kontrol Kick peserta kapan saja (lobi & saat kuis)</span>
                             </div>
                         </div>
                     </div>
@@ -187,7 +187,7 @@
                         Peserta Bisa Langsung Masuk!
                     </h2>
                     <p class="text-slate-500 text-sm mt-1">
-                        ID Sesi Server: <strong id="host-room-pin" class="text-indigo-600 font-mono">------</strong> • Peserta cukup memasukkan nama di halaman utama.
+                        ID Sesi Server: <strong id="host-room-pin" class="text-indigo-600 font-mono">------</strong> • Aman di-reload tanpa menutup room.
                     </p>
                 </div>
 
@@ -212,7 +212,7 @@
                         </div>
                         <div>
                             <h3 class="text-xl font-extrabold text-slate-900">Peserta Aktif di Room</h3>
-                            <p class="text-xs text-slate-500">Peserta yang keluar otomatis hilang dari daftar, namun poinnya tetap tersimpan jika masuk lagi dengan nama sama.</p>
+                            <p class="text-xs text-slate-500">Klik ikon silang (<i class="fa-solid fa-xmark"></i>) pada kartu peserta untuk mengeluarkan (kick) peserta dari room.</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 bg-indigo-50 text-indigo-700 px-4 py-2 rounded-2xl font-display font-extrabold text-lg">
@@ -341,12 +341,27 @@
                 <p id="feedback-subtitle" class="text-slate-300 text-sm mt-1">Menunggu waktu habis untuk melihat hasil dan peringkat...</p>
             </div>
 
-            <!-- Kontrol Host Selama Soal Berjalan -->
-            <div id="host-active-controls" class="hidden flex justify-end pt-2">
-                <button onclick="hostForceEndQuestion()" class="py-3 px-6 rounded-2xl bg-white text-slate-900 hover:bg-amber-300 font-bold text-sm shadow-lg transition flex items-center gap-2">
-                    <i class="fa-solid fa-forward-step"></i>
-                    <span>Akhiri Waktu & Lihat Peringkat</span>
-                </button>
+            <!-- Kontrol Host Selama Soal Berjalan (Termasuk Panel Kick Peserta Aktif) -->
+            <div id="host-active-controls" class="hidden space-y-4 pt-2">
+                <div class="flex justify-end">
+                    <button onclick="hostForceEndQuestion()" class="py-3 px-6 rounded-2xl bg-white text-slate-900 hover:bg-amber-300 font-bold text-sm shadow-lg transition flex items-center gap-2">
+                        <i class="fa-solid fa-forward-step"></i>
+                        <span>Akhiri Waktu & Lihat Peringkat</span>
+                    </button>
+                </div>
+
+                <!-- Panel Peserta Aktif & Tombol Kick Selama Kuis Berlangsung -->
+                <div class="bg-white/95 backdrop-blur-md rounded-3xl p-5 shadow-xl border border-white/40">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-user-shield text-indigo-600"></i>
+                            <h4 class="font-display font-extrabold text-slate-900 text-sm">Peserta di Arena (Klik × untuk Kick)</h4>
+                        </div>
+                        <span id="active-arena-player-count" class="text-xs font-bold bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full">0 Peserta</span>
+                    </div>
+                    <div id="active-arena-players-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 max-h-48 overflow-y-auto pr-1">
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -544,14 +559,16 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- LOGIKA MULTIPLAYER STABIL, AUTO-RECONNECT & TANPA PIN                 -->
+    <!-- LOGIKA MULTIPLAYER STABIL, RELOAD-SAFE & KICK KAPAN SAJA              -->
     <!-- ===================================================================== -->
     <script>
-        // 1. KONFIGURASI SERVER PERSISTEN & TOPIK GLOBAL (TANPA PIN)
+        // 1. KONFIGURASI SERVER PERSISTEN & PENYIMPANAN SESI ANTI-RELOAD
         const APP_NAMESPACE = 'kuiscepat-v3-public';
         const DISCOVERY_TOPIC = `${APP_NAMESPACE}/active-room`;
+        const SESSION_STORAGE_KEY = 'kuiscepat_active_session_v1';
         const MAX_PLAYERS = 60;
-        const PLAYER_TIMEOUT_MS = 6500; // Hapus otomatis jika tidak ada ping selama 6.5 detik
+        // 9 detik memberi ruang aman saat peserta melakukan reload browser tanpa dianggap hilang permanen
+        const PLAYER_TIMEOUT_MS = 9000;
 
         const MQTT_BROKERS = {
             'mqtt-emqx': {
@@ -572,7 +589,6 @@
             }
         };
 
-        // Terkunci ke server yang sama agar tidak loncat broker
         let selectedServer = localStorage.getItem('kuiscepat_fixed_server') || 'mqtt-emqx';
         if (!MQTT_BROKERS[selectedServer] && selectedServer !== 'local') {
             selectedServer = 'mqtt-emqx';
@@ -590,10 +606,11 @@
         let playerPingInterval = null;
 
         let role = null; // 'host' | 'player'
-        let roomPin = null; // ID sesi unik internal room
-        let discoveredActiveRoom = null; // Info room aktif dari retained message
+        let roomPin = null;
+        let discoveredActiveRoom = null;
         let playerId = null;
         let playerName = '';
+        let explicitLeaveTriggered = false;
 
         // State Kuis
         let roomState = {
@@ -607,7 +624,6 @@
         // Peserta aktif di room (key: normalizedName)
         let activePlayersMap = new Map();
         // Arsip poin seluruh peserta yang pernah masuk di room ini (key: normalizedName)
-        // Agar jika peserta keluar (namanya hilang dari room) lalu masuk lagi dengan nama sama, poinnya tetap utuh!
         let playerScoreArchive = new Map();
 
         let playersList = [];
@@ -651,6 +667,98 @@
 
         function normalizeNameKey(name) {
             return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        }
+
+        // =====================================================================
+        // PERSISTENSI SESI ANTI-RELOAD (HOST & PESERTA)
+        // =====================================================================
+        function saveSessionSnapshot() {
+            try {
+                if (!role || !roomPin) {
+                    sessionStorage.removeItem(SESSION_STORAGE_KEY);
+                    return;
+                }
+                const snapshot = {
+                    role,
+                    roomPin,
+                    playerId,
+                    playerName,
+                    roomState,
+                    hostQuestions,
+                    activePlayers: Array.from(activePlayersMap.entries()),
+                    playerScoreArchive: Array.from(playerScoreArchive.entries()),
+                    playersList,
+                    savedAt: Date.now()
+                };
+                sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(snapshot));
+            } catch (e) {}
+        }
+
+        function clearSessionSnapshot() {
+            try {
+                sessionStorage.removeItem(SESSION_STORAGE_KEY);
+            } catch (e) {}
+        }
+
+        function restoreSessionFromStorage() {
+            try {
+                const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+                if (!raw) return false;
+                const snap = JSON.parse(raw);
+                if (!snap || !snap.role || !snap.roomPin) return false;
+
+                role = snap.role;
+                roomPin = snap.roomPin;
+                playerId = snap.playerId || null;
+                playerName = snap.playerName || '';
+
+                if (Array.isArray(snap.hostQuestions) && snap.hostQuestions.length > 0) {
+                    hostQuestions = snap.hostQuestions;
+                }
+                if (snap.roomState) {
+                    roomState = snap.roomState;
+                }
+
+                if (role === 'host') {
+                    // Saat Host reload, segarkan lastSeenAt peserta aktif agar tidak langsung ter-prune di detik ke-0
+                    const now = Date.now();
+                    activePlayersMap = new Map(
+                        (snap.activePlayers || []).map(([k, v]) => [k, Object.assign({}, v, { lastSeenAt: now })])
+                    );
+                    playerScoreArchive = new Map(snap.playerScoreArchive || []);
+                    playersList = getSortedPlayersArray();
+
+                    document.getElementById('host-room-pin').textContent = roomPin;
+                    document.getElementById('host-question-count').textContent = roomState.questions.length;
+                    startHostBackgroundLoops();
+                    updatePlayersUI();
+                    handleStateTransition(null, -1);
+                    showToast("Sesi Host dipulihkan setelah reload!", "success");
+                    return true;
+                }
+
+                if (role === 'player' && playerName) {
+                    if (!playerId) {
+                        playerId = 'p-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now().toString(36);
+                    }
+                    playersList = Array.isArray(snap.playersList) ? snap.playersList : [];
+                    document.getElementById('player-lobby-name').textContent = playerName;
+                    startPlayerPingLoop();
+                    updatePlayersUI();
+                    handleStateTransition(null, -1);
+
+                    // Kirim JOIN ulang agar Host langsung menyinkronkan posisi soal & skor terbaru
+                    sendToHost({
+                        type: 'JOIN',
+                        playerId: playerId,
+                        name: playerName,
+                        isReload: true
+                    });
+                    showToast("Sesi peserta dipulihkan setelah reload!", "success");
+                    return true;
+                }
+            } catch (e) {}
+            return false;
         }
 
         // 2. KONEKSI PERSISTEN KE SERVER YANG SAMA + AUTO-RECONNECT
@@ -729,14 +837,14 @@
                 updateConnectionBadge(`Menghubungkan ${broker.label}...`, 'connecting');
             }
 
-            const cid = getPersistentClientId();
+            // Gunakan clientId baru saat reload agar broker tidak memutus sesi lama yang belum selesai timeout
+            const cid = getPersistentClientId() + '-' + Math.random().toString(36).substring(2, 5);
             const client = new Paho.MQTT.Client(broker.host, Number(broker.port), broker.path, cid);
 
             client.onConnectionLost = (responseObject) => {
                 isMqttConnected = false;
                 isConnectingMqtt = false;
                 if (responseObject && responseObject.errorCode !== 0) {
-                    // Terputus: JANGAN keluar dari room/kuis, langsung reconnect ke server yang sama!
                     scheduleSameServerReconnect();
                 }
             };
@@ -751,8 +859,8 @@
             const connectOpts = {
                 useSSL: broker.useSSL,
                 timeout: 6,
-                keepAliveInterval: 15, // Ping setiap 15 detik agar koneksi WebSocket tidak pernah idle/diputus proxy
-                cleanSession: false,   // Pertahankan langganan sesi di server yang sama saat reconnect
+                keepAliveInterval: 15,
+                cleanSession: true,
                 onSuccess: () => {
                     mqttClient = client;
                     isMqttConnected = true;
@@ -762,8 +870,20 @@
                     updateConnectionBadge(`${broker.label} • Terhubung`, 'online');
                     subscribeActiveTopics();
 
-                    if (isReconnect) {
-                        onServerReconnected();
+                    if (role === 'host' && roomPin) {
+                        publishRoomDiscovery(roomState.status !== 'finished');
+                        syncSortedPlayersAndBroadcast();
+                    } else if (role === 'player' && roomPin && playerName) {
+                        sendToHost({
+                            type: 'JOIN',
+                            playerId: playerId,
+                            name: playerName,
+                            isReconnect: true
+                        });
+                    }
+
+                    if (isReconnect && role) {
+                        showToast(`Tersambung kembali ke ${broker.label}. Sesi berlanjut!`, 'success');
                     }
                 },
                 onFailure: () => {
@@ -772,22 +892,6 @@
                     scheduleSameServerReconnect();
                 }
             };
-
-            // Jika sedang berperan sebagai peserta, pasang Last Will agar jika tab ditutup paksa server langsung menghapus namanya
-            if (role === 'player' && roomPin && playerName) {
-                const lwtMsg = new Paho.MQTT.Message(JSON.stringify({
-                    type: 'LEAVE',
-                    senderRole: 'player',
-                    pin: roomPin,
-                    playerId: playerId,
-                    name: playerName,
-                    ts: Date.now()
-                }));
-                lwtMsg.destinationName = `${APP_NAMESPACE}/room/${roomPin}/to-host`;
-                lwtMsg.qos = 1;
-                lwtMsg.retained = false;
-                connectOpts.willMessage = lwtMsg;
-            }
 
             try {
                 client.connect(connectOpts);
@@ -824,25 +928,6 @@
             } catch (e) {}
         }
 
-        // Dipanggil otomatis begitu berhasil tersambung ulang ke server yang sama
-        function onServerReconnected() {
-            const brokerLabel = MQTT_BROKERS[selectedServer].label;
-            if (role === 'host' && roomPin) {
-                publishRoomDiscovery(true);
-                syncSortedPlayersAndBroadcast();
-                showToast(`Tersambung kembali ke ${brokerLabel}. Sesi Host berlanjut!`, 'success');
-            } else if (role === 'player' && roomPin && playerName) {
-                // Kirim ulang JOIN otomatis agar tetap terdaftar dan melanjutkan soal aktif tanpa keluar
-                sendToHost({
-                    type: 'JOIN',
-                    playerId: playerId,
-                    name: playerName,
-                    isReconnect: true
-                });
-                showToast(`Tersambung kembali ke ${brokerLabel}. Melanjutkan kuis!`, 'success');
-            }
-        }
-
         function publishMqtt(topic, payloadObj, retained = false) {
             if (!mqttClient || !mqttClient.isConnected()) return false;
             try {
@@ -857,7 +942,6 @@
             }
         }
 
-        // Deteksi koneksi internet perangkat kembali online / tab kembali aktif
         window.addEventListener('online', () => {
             if (!isMqttConnected && selectedServer !== 'local') {
                 connectPersistentServer(true);
@@ -874,21 +958,10 @@
             }
         });
 
-        // Saat tab/browser ditutup oleh peserta: langsung kirim sinyal LEAVE agar nama langsung hilang dari room
-        window.addEventListener('pagehide', () => {
-            if (role === 'player' && roomPin && playerName) {
-                const leavePayload = {
-                    type: 'LEAVE',
-                    senderRole: 'player',
-                    pin: roomPin,
-                    playerId: playerId,
-                    name: playerName,
-                    ts: Date.now()
-                };
-                publishMqtt(`${APP_NAMESPACE}/room/${roomPin}/to-host`, leavePayload, false);
-                if (localChannel) {
-                    try { localChannel.postMessage(leavePayload); } catch (e) {}
-                }
+        // Simpan state terakhir sebelum reload; hanya kirim LEAVE jika pengguna menekan tombol keluar eksplisit
+        window.addEventListener('beforeunload', () => {
+            if (!explicitLeaveTriggered) {
+                saveSessionSnapshot();
             }
         });
 
@@ -896,12 +969,13 @@
             const selectEl = document.getElementById('select-transport-mode');
             if (selectEl) selectEl.value = selectedServer;
 
-            // Isi otomatis nama terakhir jika ada
             const savedName = sessionStorage.getItem('kuiscepat_player_name');
             if (savedName) {
                 document.getElementById('input-player-name').value = savedName;
             }
 
+            // Pulihkan sesi terlebih dahulu jika halaman baru saja di-reload
+            restoreSessionFromStorage();
             connectPersistentServer(false);
         });
 
@@ -1018,8 +1092,8 @@
         }
 
         function confirmBackToHome() {
+            explicitLeaveTriggered = true;
             if (role === 'host' && roomPin) {
-                // Bersihkan status room aktif agar peserta tahu room ditutup
                 publishRoomDiscovery(false);
                 broadcastToAllPlayers({ type: 'ROOM_CLOSED' });
             } else if (role === 'player' && roomPin && playerName) {
@@ -1037,7 +1111,9 @@
             activePlayersMap.clear();
             playerScoreArchive.clear();
             playersList = [];
+            clearSessionSnapshot();
             switchView('view-landing');
+            setTimeout(() => { explicitLeaveTriggered = false; }, 300);
         }
 
         // =====================================================================
@@ -1046,7 +1122,6 @@
         function handleIncomingPacket(msg) {
             if (!msg || !msg.type) return;
 
-            // Update info room aktif untuk halaman depan (Discovery Tanpa PIN)
             if (msg.type === 'DISCOVERY') {
                 if (msg.active && msg.status !== 'finished') {
                     discoveredActiveRoom = msg;
@@ -1057,7 +1132,6 @@
                 return;
             }
 
-            // Jika sedang di halaman depan & ada peserta meminta info room aktif
             if (msg.type === 'WHO_IS_HOST' && role === 'host' && roomPin && roomState.status !== 'finished') {
                 publishRoomDiscovery(true);
                 return;
@@ -1073,8 +1147,40 @@
         // =====================================================================
         // 4. MODE HOST: MEMBUKA ROOM PUBLIK TANPA PIN & ARSIP POIN PESERTA
         // =====================================================================
-        document.getElementById('btn-create-room').addEventListener('click', () => {
+        function startHostBackgroundLoops() {
             stopRoleIntervals();
+            hostHeartbeatInterval = setInterval(() => {
+                if (role === 'host' && roomPin) {
+                    publishRoomDiscovery(roomState.status !== 'finished');
+                    broadcastToAllPlayers({
+                        type: 'HEARTBEAT',
+                        roomState: getSanitizedRoomStateForPlayer(),
+                        players: getSortedPlayersArray()
+                    });
+                }
+            }, 2500);
+
+            hostPruneInterval = setInterval(() => {
+                if (role !== 'host') return;
+                const now = Date.now();
+                let removedAny = false;
+
+                for (const [nameKey, p] of activePlayersMap.entries()) {
+                    if (now - p.lastSeenAt > PLAYER_TIMEOUT_MS) {
+                        playerScoreArchive.set(nameKey, Object.assign({}, p));
+                        activePlayersMap.delete(nameKey);
+                        removedAny = true;
+                    }
+                }
+
+                if (removedAny) {
+                    syncSortedPlayersAndBroadcast();
+                }
+            }, 1500);
+        }
+
+        document.getElementById('btn-create-room').addEventListener('click', () => {
+            explicitLeaveTriggered = false;
             role = 'host';
             activePlayersMap.clear();
             playerScoreArchive.clear();
@@ -1091,39 +1197,8 @@
 
             subscribeActiveTopics();
             publishRoomDiscovery(true);
-
-            // Heartbeat Host setiap 2.5 detik + pengumuman room aktif
-            hostHeartbeatInterval = setInterval(() => {
-                if (role === 'host' && roomPin) {
-                    publishRoomDiscovery(roomState.status !== 'finished');
-                    broadcastToAllPlayers({
-                        type: 'HEARTBEAT',
-                        roomState: getSanitizedRoomStateForPlayer(),
-                        players: getSortedPlayersArray()
-                    });
-                }
-            }, 2500);
-
-            // Deteksi peserta yang terputus/keluar: langsung hapus namanya dari room aktif,
-            // tetapi simpan datanya di playerScoreArchive!
-            hostPruneInterval = setInterval(() => {
-                if (role !== 'host') return;
-                const now = Date.now();
-                let removedAny = false;
-
-                for (const [nameKey, p] of activePlayersMap.entries()) {
-                    if (now - p.lastSeenAt > PLAYER_TIMEOUT_MS) {
-                        // Simpan salinan terakhir ke arsip poin sebelum dihapus dari tampilan aktif
-                        playerScoreArchive.set(nameKey, Object.assign({}, p));
-                        activePlayersMap.delete(nameKey);
-                        removedAny = true;
-                    }
-                }
-
-                if (removedAny) {
-                    syncSortedPlayersAndBroadcast();
-                }
-            }, 1500);
+            startHostBackgroundLoops();
+            saveSessionSnapshot();
 
             document.getElementById('host-room-pin').textContent = roomPin;
             document.getElementById('host-question-count').textContent = roomState.questions.length;
@@ -1173,13 +1248,11 @@
                 let restored = false;
 
                 if (activePlayersMap.has(nameKey)) {
-                    // Nama sedang aktif (misal auto-reconnect setelah jaringan putus sebentar)
                     playerRecord = activePlayersMap.get(nameKey);
                     playerRecord.id = msg.playerId;
                     playerRecord.name = cleanName;
                     playerRecord.lastSeenAt = Date.now();
                 } else if (playerScoreArchive.has(nameKey)) {
-                    // Peserta sebelumnya keluar (namanya sudah hilang dari room), lalu login lagi dengan NAMA SAMA -> pulihkan poin!
                     const archived = playerScoreArchive.get(nameKey);
                     playerRecord = Object.assign({}, archived, {
                         id: msg.playerId,
@@ -1187,9 +1260,8 @@
                         lastSeenAt: Date.now()
                     });
                     activePlayersMap.set(nameKey, playerRecord);
-                    restored = true;
+                    restored = !msg.isReload;
                 } else {
-                    // Peserta baru pertama kali masuk
                     playerRecord = {
                         id: msg.playerId,
                         name: cleanName,
@@ -1208,7 +1280,6 @@
                     activePlayersMap.set(nameKey, playerRecord);
                 }
 
-                // Simpan juga ke arsip
                 playerScoreArchive.set(nameKey, Object.assign({}, playerRecord));
 
                 const ackPayload = {
@@ -1228,7 +1299,6 @@
                     p.id = msg.playerId;
                     p.lastSeenAt = Date.now();
                 } else if (playerScoreArchive.has(nameKey) && roomState.status !== 'finished') {
-                    // Jika ping masuk setelah sempat timeout singkat, pulihkan otomatis
                     const restoredPlayer = Object.assign({}, playerScoreArchive.get(nameKey), {
                         id: msg.playerId,
                         name: cleanName,
@@ -1239,7 +1309,6 @@
                 }
             }
             else if (msg.type === 'LEAVE') {
-                // Peserta keluar: langsung hapus namanya dari room aktif, tapi SIMPAN poinnya di playerScoreArchive
                 const p = activePlayersMap.get(nameKey);
                 if (p) {
                     playerScoreArchive.set(nameKey, Object.assign({}, p));
@@ -1278,12 +1347,10 @@
                 p.lastPointsEarned = pointsEarned;
                 p.lastResponseTimeSec = Number((elapsedMs / 1000).toFixed(2));
 
-                // Perbarui arsip poin peserta ini
                 playerScoreArchive.set(nameKey, Object.assign({}, p));
 
                 syncSortedPlayersAndBroadcast();
 
-                // Jika semua peserta aktif sudah menjawab, akhiri soal otomatis
                 const activeCount = activePlayersMap.size;
                 const answeredCount = Array.from(activePlayersMap.values()).filter(pl => pl.lastAnsweredIndex === qIdx).length;
                 if (activeCount > 0 && answeredCount >= activeCount) {
@@ -1296,6 +1363,7 @@
             }
         }
 
+        // Fungsi Kick Peserta oleh Host (Berfungsi di Lobi, Saat Soal Berjalan, maupun di Klasemen)
         function hostKickPlayer(nameKey) {
             if (role !== 'host') return;
             const p = activePlayersMap.get(nameKey);
@@ -1304,9 +1372,9 @@
             broadcastToAllPlayers({
                 type: 'KICKED',
                 targetPlayerId: p.id,
+                targetNameKey: nameKey,
                 message: 'Kamu dikeluarkan dari room oleh Host.'
             });
-            // Simpan poin di arsip & hapus dari daftar aktif
             playerScoreArchive.set(nameKey, Object.assign({}, p));
             activePlayersMap.delete(nameKey);
             syncSortedPlayersAndBroadcast();
@@ -1355,6 +1423,7 @@
 
         function syncSortedPlayersAndBroadcast() {
             playersList = getSortedPlayersArray();
+            saveSessionSnapshot();
             updatePlayersUI();
             broadcastToAllPlayers({
                 type: 'STATE_UPDATE',
@@ -1364,8 +1433,21 @@
         }
 
         // =====================================================================
-        // 5. MODE PESERTA: GABUNG LANGSUNG TANPA PIN & HEARTBEAT AKTIF
+        // 5. MODE PESERTA: GABUNG LANGSUNG TANPA PIN & RELOAD-SAFE
         // =====================================================================
+        function startPlayerPingLoop() {
+            if (playerPingInterval) clearInterval(playerPingInterval);
+            playerPingInterval = setInterval(() => {
+                if (role === 'player' && roomPin && playerName) {
+                    sendToHost({
+                        type: 'PING',
+                        playerId: playerId,
+                        name: playerName
+                    });
+                }
+            }, 2000);
+        }
+
         document.getElementById('form-join-room').addEventListener('submit', (e) => {
             e.preventDefault();
             const nameInput = document.getElementById('input-player-name').value.trim();
@@ -1375,7 +1457,6 @@
             }
 
             if (!discoveredActiveRoom || !discoveredActiveRoom.active || !discoveredActiveRoom.pin) {
-                // Coba panggil host di jaringan lokal / MQTT terlebih dahulu
                 const probe = { type: 'WHO_IS_HOST', ts: Date.now() };
                 publishMqtt(`${APP_NAMESPACE}/probe`, probe, false);
                 if (localChannel) {
@@ -1393,6 +1474,7 @@
             btn.disabled = true;
             btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Masuk ke Room...</span>`;
 
+            explicitLeaveTriggered = false;
             stopRoleIntervals();
             role = 'player';
             roomPin = targetPin;
@@ -1400,33 +1482,22 @@
             playerId = 'p-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now().toString(36);
 
             sessionStorage.setItem('kuiscepat_player_name', playerName);
+            saveSessionSnapshot();
 
-            // Pasang ulang koneksi dengan Last Will (LWT) spesifik peserta ini
             if (mqttClient && mqttClient.isConnected()) {
                 subscribeActiveTopics();
             } else {
                 connectPersistentServer(false);
             }
 
-            const joinPayload = {
+            sendToHost({
                 type: 'JOIN',
                 playerId: playerId,
                 name: playerName
-            };
-            sendToHost(joinPayload);
+            });
 
-            // Kirim PING setiap 2 detik agar Host tahu peserta masih aktif di dalam room
-            playerPingInterval = setInterval(() => {
-                if (role === 'player' && roomPin && playerName) {
-                    sendToHost({
-                        type: 'PING',
-                        playerId: playerId,
-                        name: playerName
-                    });
-                }
-            }, 2000);
+            startPlayerPingLoop();
 
-            // Fallback reset tombol jika Host tidak merespons dalam 5 detik
             setTimeout(() => {
                 if (role === 'player' && btn.disabled) {
                     btn.disabled = false;
@@ -1436,6 +1507,7 @@
         }
 
         function playerLeaveRoom() {
+            explicitLeaveTriggered = true;
             if (role === 'player' && roomPin && playerName) {
                 sendToHost({
                     type: 'LEAVE',
@@ -1448,8 +1520,10 @@
             roomPin = null;
             playerId = null;
             playersList = [];
+            clearSessionSnapshot();
             switchView('view-landing');
             showToast("Kamu keluar dari room. Poinmu tetap tersimpan jika masuk lagi dengan nama yang sama.", "info");
+            setTimeout(() => { explicitLeaveTriggered = false; }, 300);
         }
 
         function sendToHost(payload) {
@@ -1468,18 +1542,20 @@
 
         function handlePlayerIncomingMessage(msg) {
             const btn = document.getElementById('btn-join-submit');
+            const myNameKey = normalizeNameKey(playerName);
 
             if (msg.type === 'JOIN_REJECTED' && msg.targetPlayerId === playerId) {
                 if (btn) {
                     btn.disabled = false;
                     btn.innerHTML = `<span>Langsung Gabung ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
                 }
+                clearSessionSnapshot();
                 showToast(msg.message || "Gagal masuk ke room.", "error");
                 return;
             }
 
-            if (msg.type === 'KICKED' && msg.targetPlayerId === playerId) {
-                showToast(msg.message || "Kamu dikeluarkan dari room.", "error");
+            if (msg.type === 'KICKED' && (msg.targetPlayerId === playerId || msg.targetNameKey === myNameKey)) {
+                showToast(msg.message || "Kamu dikeluarkan dari room oleh Host.", "error");
                 confirmBackToHome();
                 return;
             }
@@ -1490,6 +1566,7 @@
                 role = null;
                 roomPin = null;
                 discoveredActiveRoom = null;
+                clearSessionSnapshot();
                 updateLiveRoomIndicator();
                 switchView('view-landing');
                 return;
@@ -1538,6 +1615,7 @@
                 if (Array.isArray(msg.players)) {
                     playersList = msg.players;
                 }
+                saveSessionSnapshot();
                 updatePlayersUI();
                 handleStateTransition(prevStatus, prevIndex);
             }
@@ -1570,7 +1648,7 @@
                             </div>
                         </div>
                         ${role === 'host' ? `
-                            <button onclick="hostKickPlayer('${p.nameKey}')" title="Keluarkan peserta" class="text-slate-400 hover:text-rose-600 p-1 transition shrink-0">
+                            <button onclick="hostKickPlayer('${p.nameKey}')" title="Kick peserta" class="text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg p-1.5 transition shrink-0">
                                 <i class="fa-solid fa-xmark text-xs"></i>
                             </button>
                         ` : ''}
@@ -1594,6 +1672,34 @@
                         const badge = document.getElementById(`opt-count-${i}`);
                         badge.classList.remove('hidden');
                         badge.textContent = `${counts[i]} pilih`;
+                    }
+
+                    // Render daftar peserta di arena kuis aktif dengan tombol Kick
+                    const arenaCountEl = document.getElementById('active-arena-player-count');
+                    const arenaGridEl = document.getElementById('active-arena-players-grid');
+                    if (arenaCountEl) arenaCountEl.textContent = `${playersList.length} Peserta`;
+                    if (arenaGridEl) {
+                        if (playersList.length === 0) {
+                            arenaGridEl.innerHTML = `<div class="col-span-full text-center text-xs text-slate-400 py-3">Tidak ada peserta aktif di arena.</div>`;
+                        } else {
+                            arenaGridEl.innerHTML = playersList.map(p => {
+                                const hasAnswered = (p.lastAnsweredIndex === qIdx);
+                                return `
+                                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${hasAnswered ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'}">
+                                        <div class="min-w-0">
+                                            <div class="font-bold text-xs text-slate-800 truncate">${escapeHtml(p.name)}</div>
+                                            <div class="text-[10px] font-semibold ${hasAnswered ? 'text-emerald-700' : 'text-slate-400'}">
+                                                ${hasAnswered ? '<i class="fa-solid fa-check mr-0.5"></i> Sudah jawab' : 'Menunggu...'}
+                                            </div>
+                                        </div>
+                                        <button onclick="hostKickPlayer('${p.nameKey}')" title="Kick ${escapeHtml(p.name)}"
+                                            class="w-7 h-7 rounded-lg bg-white hover:bg-rose-600 text-rose-500 hover:text-white border border-rose-200 flex items-center justify-center transition shrink-0">
+                                            <i class="fa-solid fa-xmark text-xs"></i>
+                                        </button>
+                                    </div>
+                                `;
+                            }).join('');
+                        }
                     }
                 } else if (role === 'player') {
                     const me = playersList.find(p => normalizeNameKey(p.name) === normalizeNameKey(playerName));
@@ -1803,7 +1909,7 @@
         }
 
         // =====================================================================
-        // 8. RENDER PODIUM JUARA 1, 2, 3 & TABEL PERINGKAT LENGKAP
+        // 8. RENDER PODIUM JUARA 1, 2, 3 & TABEL PERINGKAT LENGKAP (+ KICK)
         // =====================================================================
         function renderLeaderboard() {
             const isFinished = (roomState.status === 'finished');
@@ -1899,9 +2005,17 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="text-right shrink-0 ml-3">
-                            <div class="font-display font-extrabold text-base sm:text-lg text-indigo-700">${p.score.toLocaleString('id-ID')}</div>
-                            <div class="text-[11px] text-slate-400 font-medium">${p.correctCount || 0} benar</div>
+                        <div class="flex items-center gap-3 shrink-0 ml-3">
+                            <div class="text-right">
+                                <div class="font-display font-extrabold text-base sm:text-lg text-indigo-700">${p.score.toLocaleString('id-ID')}</div>
+                                <div class="text-[11px] text-slate-400 font-medium">${p.correctCount || 0} benar</div>
+                            </div>
+                            ${role === 'host' ? `
+                                <button onclick="hostKickPlayer('${p.nameKey}')" title="Kick ${escapeHtml(p.name)}"
+                                    class="w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white flex items-center justify-center transition">
+                                    <i class="fa-solid fa-user-slash text-xs"></i>
+                                </button>
+                            ` : ''}
                         </div>
                     </div>
                 `;
@@ -2094,11 +2208,11 @@
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';
             return String(str)
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#039;");
+                .replace(/&/g, "&")
+                .replace(/</g, "<")
+                .replace(/>/g, ">")
+                .replace(/"/g, """)
+                .replace(/'/g, "'");
         }
     </script>
 </body>
