@@ -12,10 +12,8 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Canvas Confetti untuk Perayaan Pemenang -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
-    <!-- MQTT over WebSocket (Paho MQTT) untuk Real-Time Lintas Perangkat Tanpa Google/Firebase -->
+    <!-- MQTT over WebSocket (Paho MQTT) untuk Real-Time Lintas Perangkat -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
-    <!-- PeerJS (WebRTC) sebagai Jalur Alternatif P2P -->
-    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     
     <style>
         body {
@@ -65,7 +63,7 @@
 </head>
 <body class="text-slate-800 antialiased selection:bg-amber-300 selection:text-slate-900">
 
-    <!-- Toast Notification Container (Pengganti alert) -->
+    <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
     <!-- Header / Navbar -->
@@ -78,12 +76,12 @@
         </div>
         <div id="header-status" class="flex items-center gap-2 sm:gap-3 text-sm">
             <span id="connection-badge" class="flex items-center gap-1.5 bg-white/15 px-3 py-1.5 rounded-full text-xs font-medium">
-                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Memeriksa Koneksi...
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Menghubungkan Server...
             </span>
-            <button id="btn-open-net-modal" onclick="openNetworkSettingsModal()" title="Tes & Ganti Jalur Koneksi"
+            <button id="btn-open-net-modal" onclick="openNetworkSettingsModal()" title="Pengaturan Server"
                 class="bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition border border-white/15">
-                <i class="fa-solid fa-network-wired"></i>
-                <span class="hidden md:inline">Jalur Koneksi</span>
+                <i class="fa-solid fa-server"></i>
+                <span class="hidden md:inline">Server</span>
             </button>
         </div>
     </header>
@@ -92,52 +90,55 @@
     <main class="max-w-6xl mx-auto px-4 py-6 sm:py-10 min-h-[calc(100vh-72px)] flex flex-col justify-center">
 
         <!-- ===================================================================== -->
-        <!-- VIEW 1: LANDING / PILIH PERAN (HOST ATAU PESERTA)                     -->
+        <!-- VIEW 1: LANDING / GABUNG LANGSUNG TANPA PIN & BUAT ROOM               -->
         <!-- ===================================================================== -->
         <section id="view-landing" class="w-full max-w-4xl mx-auto transition-all duration-300">
             <div class="text-center text-white mb-8 sm:mb-12">
                 <div class="inline-flex items-center gap-2 bg-white/15 backdrop-blur-sm px-4 py-1.5 rounded-full text-sm font-semibold mb-4 border border-white/20">
-                    <i class="fa-solid fa-users text-amber-300"></i> Mendukung 20+ Peserta Real-Time
+                    <i class="fa-solid fa-users text-amber-300"></i> Mendukung 20+ Peserta Real-Time • Tanpa PIN
                 </div>
                 <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight mb-3 drop-shadow-md">
                     Siapa Paling Cepat & Tepat?
                 </h1>
                 <p class="text-white/85 text-base sm:text-lg max-w-xl mx-auto">
-                    Jawab setiap soal dalam waktu 20 detik. Semakin cepat kamu mengklik jawaban yang benar, semakin tinggi skormu di puncak klasemen!
+                    Jawab setiap soal dalam waktu 20 detik. Semakin cepat kamu mengklik jawaban yang benar, semakin tinggi skormu!
                 </p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
-                <!-- Kartu Masuk sebagai Peserta (Pemain) -->
+                <!-- Kartu Masuk sebagai Peserta (Langsung Tanpa PIN) -->
                 <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-white/40 flex flex-col justify-between">
                     <div>
-                        <div class="w-14 h-14 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl mb-5">
-                            <i class="fa-solid fa-gamepad"></i>
+                        <div class="flex items-center justify-between mb-5">
+                            <div class="w-14 h-14 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl">
+                                <i class="fa-solid fa-gamepad"></i>
+                            </div>
+                            <span id="live-room-indicator" class="text-xs font-bold px-3 py-1.5 rounded-full bg-amber-100 text-amber-800 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span> Mencari Room Aktif...
+                            </span>
                         </div>
                         <h2 class="text-2xl font-extrabold text-slate-900 mb-2">Gabung Kuis (Peserta)</h2>
-                        <p class="text-slate-500 text-sm mb-6">Masukkan 6 digit PIN Room dari layar Host dan nama panggilanmu untuk ikut bertanding.</p>
+                        <p class="text-slate-500 text-sm mb-6">Langsung masuk ke room yang sedang dibuka Host cukup dengan memasukkan namamu—tanpa perlu PIN!</p>
                         
                         <form id="form-join-room" class="space-y-4">
                             <div>
-                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">PIN Room (6 Digit)</label>
-                                <input type="text" id="input-room-pin" maxlength="6" inputmode="numeric" placeholder="Contoh: 482910" required
-                                    class="w-full text-center text-2xl font-display font-extrabold tracking-[0.25em] py-3.5 px-4 rounded-2xl bg-slate-100 border-2 border-slate-200 focus:border-indigo-600 focus:bg-white focus:outline-none transition uppercase">
-                            </div>
-                            <div>
                                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Nama Peserta</label>
                                 <input type="text" id="input-player-name" maxlength="20" placeholder="Masukkan namamu..." required
-                                    class="w-full text-base font-semibold py-3.5 px-4 rounded-2xl bg-slate-100 border-2 border-slate-200 focus:border-indigo-600 focus:bg-white focus:outline-none transition">
+                                    class="w-full text-lg font-bold py-4 px-4 rounded-2xl bg-slate-100 border-2 border-slate-200 focus:border-indigo-600 focus:bg-white focus:outline-none transition">
+                                <p class="text-[11px] text-slate-400 mt-1.5">
+                                    <i class="fa-solid fa-circle-info text-indigo-500 mr-1"></i> Jika sempat keluar, masuk lagi dengan <strong>nama yang persis sama</strong> agar poinmu kembali utuh.
+                                </p>
                             </div>
                             <button type="submit" id="btn-join-submit"
                                 class="w-full py-4 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-lg btn-3d flex items-center justify-center gap-2 mt-2">
-                                <span>Masuk ke Room</span>
+                                <span>Langsung Gabung ke Room</span>
                                 <i class="fa-solid fa-arrow-right"></i>
                             </button>
                         </form>
                     </div>
                 </div>
 
-                <!-- Kartu Buat Room sebagai Host (Guru / Admin) -->
+                <!-- Kartu Buat Room sebagai Host -->
                 <div class="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-white/15 flex flex-col justify-between relative overflow-hidden">
                     <div class="absolute -right-12 -top-12 w-44 h-44 bg-amber-400/10 rounded-full blur-2xl pointer-events-none"></div>
                     <div>
@@ -145,20 +146,20 @@
                             <i class="fa-solid fa-chalkboard-user"></i>
                         </div>
                         <h2 class="text-2xl font-extrabold mb-2">Buat Room Kuis (Host)</h2>
-                        <p class="text-slate-300 text-sm mb-6">Tampilkan di layar utama/proyektor. Kelola daftar soal pilihan ganda, atur timer 20 detik, dan pantau skor 20+ peserta secara langsung.</p>
+                        <p class="text-slate-300 text-sm mb-6">Buka room agar seluruh peserta bisa langsung bergabung dari halaman depan tanpa mengetik kode PIN.</p>
                         
                         <div class="bg-white/5 rounded-2xl p-4 border border-white/10 space-y-2.5 mb-6 text-sm">
                             <div class="flex items-center gap-2.5 text-slate-200">
                                 <i class="fa-solid fa-check-circle text-emerald-400"></i>
-                                <span>Tersedia 5 soal bawaan siap langsung main</span>
+                                <span>Peserta langsung masuk tanpa PIN</span>
                             </div>
                             <div class="flex items-center gap-2.5 text-slate-200">
                                 <i class="fa-solid fa-check-circle text-emerald-400"></i>
-                                <span>Editor soal cepat (Tambah/Edit/Hapus soal)</span>
+                                <span>Auto-reconnect di server yang sama jika terputus</span>
                             </div>
                             <div class="flex items-center gap-2.5 text-slate-200">
                                 <i class="fa-solid fa-check-circle text-emerald-400"></i>
-                                <span>Podium Juara 1, 2, 3 & Peringkat ke-20+</span>
+                                <span>Poin peserta tersimpan otomatis berdasarkan nama</span>
                             </div>
                         </div>
                     </div>
@@ -166,7 +167,7 @@
                     <button type="button" id="btn-create-room"
                         class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-display font-extrabold text-lg btn-3d flex items-center justify-center gap-2">
                         <i class="fa-solid fa-plus-circle"></i>
-                        <span>Buat Room Baru Sekarang</span>
+                        <span>Buka Room Kuis Sekarang</span>
                     </button>
                 </div>
             </div>
@@ -176,17 +177,18 @@
         <!-- VIEW 2: HOST LOBBY & EDITOR SOAL                                      -->
         <!-- ===================================================================== -->
         <section id="view-host-lobby" class="hidden w-full space-y-6">
-            <!-- Top Banner PIN & Kontrol Mulai -->
+            <!-- Top Banner Status Room & Kontrol Mulai -->
             <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col lg:flex-row items-center justify-between gap-6 border border-white/50">
                 <div class="text-center lg:text-left">
-                    <span class="text-xs font-bold uppercase tracking-widest text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full">PIN ROOM KUIS</span>
-                    <div class="flex items-center justify-center lg:justify-start gap-3 mt-2">
-                        <h2 id="host-room-pin" class="text-4xl sm:text-6xl font-display font-extrabold tracking-[0.2em] text-slate-900 select-all">------</h2>
-                        <button onclick="copyRoomPin()" title="Salin PIN Room" class="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
-                            <i class="fa-regular fa-copy text-xl"></i>
-                        </button>
-                    </div>
-                    <p class="text-slate-500 text-sm mt-1">Minta peserta membuka aplikasi ini dan memasukkan PIN di atas.</p>
+                    <span class="text-xs font-bold uppercase tracking-widest text-emerald-700 bg-emerald-100 px-3 py-1 rounded-full">
+                        <i class="fa-solid fa-tower-broadcast mr-1"></i> ROOM TERBUKA PUBLIK (TANPA PIN)
+                    </span>
+                    <h2 class="text-2xl sm:text-4xl font-display font-extrabold text-slate-900 mt-2">
+                        Peserta Bisa Langsung Masuk!
+                    </h2>
+                    <p class="text-slate-500 text-sm mt-1">
+                        ID Sesi Server: <strong id="host-room-pin" class="text-indigo-600 font-mono">------</strong> • Peserta cukup memasukkan nama di halaman utama.
+                    </p>
                 </div>
 
                 <div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
@@ -209,8 +211,8 @@
                             <i class="fa-solid fa-users"></i>
                         </div>
                         <div>
-                            <h3 class="text-xl font-extrabold text-slate-900">Peserta Terhubung</h3>
-                            <p class="text-xs text-slate-500">Mendukung 20+ peserta sekaligus secara real-time (klik ikon silang untuk mengeluarkan peserta)</p>
+                            <h3 class="text-xl font-extrabold text-slate-900">Peserta Aktif di Room</h3>
+                            <p class="text-xs text-slate-500">Peserta yang keluar otomatis hilang dari daftar, namun poinnya tetap tersimpan jika masuk lagi dengan nama sama.</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 bg-indigo-50 text-indigo-700 px-4 py-2 rounded-2xl font-display font-extrabold text-lg">
@@ -221,7 +223,6 @@
 
                 <!-- Grid Nama Peserta -->
                 <div id="lobby-players-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 min-h-[140px] content-start">
-                    <!-- Diisi secara dinamis -->
                 </div>
             </div>
         </section>
@@ -235,21 +236,27 @@
                     <i class="fa-solid fa-check"></i>
                 </div>
                 <span class="text-xs font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full">
-                    PIN ROOM: <span id="player-lobby-pin">------</span>
+                    TERHUBUNG KE ROOM AKTIF
                 </span>
                 <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-3 mb-1">Kamu Sudah Masuk!</h2>
-                <p class="text-lg font-bold text-indigo-600 mb-6" id="player-lobby-name">Nama Peserta</p>
+                <p class="text-lg font-bold text-indigo-600 mb-2" id="player-lobby-name">Nama Peserta</p>
+                <p id="player-restored-score-badge" class="hidden inline-block text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1 rounded-full mb-4">
+                    Poin sebelumnya dipulihkan!
+                </p>
                 
-                <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200/80 mb-6">
+                <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200/80 mb-6 mt-2">
                     <div class="flex items-center justify-center gap-2 text-slate-600 font-medium">
                         <i class="fa-solid fa-spinner fa-spin text-indigo-600"></i>
-                        <span>Menunggu Host memulai soal pertama...</span>
+                        <span>Menunggu Host memulai soal...</span>
                     </div>
-                    <p class="text-xs text-slate-400 mt-2">Bersiaplah! Setiap soal hanya berdurasi 20 detik. Klik jawaban secepat mungkin!</p>
+                    <p class="text-xs text-slate-400 mt-2">Bersiaplah! Setiap soal berdurasi 20 detik. Klik jawaban secepat mungkin!</p>
                 </div>
 
-                <div class="text-sm text-slate-500">
-                    Total peserta di room ini: <strong id="player-lobby-total" class="text-slate-800">1</strong> orang
+                <div class="flex items-center justify-between text-sm text-slate-500 pt-2 border-t border-slate-100">
+                    <span>Peserta aktif: <strong id="player-lobby-total" class="text-slate-800">1</strong> orang</span>
+                    <button onclick="playerLeaveRoom()" class="text-rose-600 hover:text-rose-700 font-bold text-xs flex items-center gap-1">
+                        <i class="fa-solid fa-right-from-bracket"></i> Keluar Room
+                    </button>
                 </div>
             </div>
         </section>
@@ -347,7 +354,7 @@
         <!-- VIEW 5: LEADERBOARD / KLASEMEN & PODIUM JUARA                         -->
         <!-- ===================================================================== -->
         <section id="view-leaderboard" class="hidden w-full max-w-4xl mx-auto space-y-6">
-            <!-- Banner Hasil Pribadi Peserta (Benar/Salah, Poin, Peringkat) -->
+            <!-- Banner Hasil Pribadi Peserta -->
             <div id="player-round-result-banner" class="hidden rounded-3xl p-5 sm:p-6 text-white shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div class="flex items-center gap-4 text-center sm:text-left">
                     <div id="player-round-icon" class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shrink-0">🎯</div>
@@ -374,9 +381,9 @@
                     Jawaban Benar: -
                 </p>
 
-                <!-- Podium Top 3 (Juara 2, Juara 1, Juara 3) -->
+                <!-- Podium Top 3 -->
                 <div id="podium-container" class="grid grid-cols-3 items-end gap-2 sm:gap-4 max-w-2xl mx-auto mt-8 pt-6 px-2">
-                    <!-- Peringkat 2 (Kiri) -->
+                    <!-- Peringkat 2 -->
                     <div id="podium-2" class="flex flex-col items-center animate-podium-2">
                         <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-slate-200 border-4 border-slate-300 flex items-center justify-center font-display font-extrabold text-slate-700 text-lg sm:text-xl shadow-md mb-2">2</div>
                         <div class="font-bold text-slate-800 text-xs sm:text-base truncate w-full px-1" id="podium-2-name">-</div>
@@ -386,7 +393,7 @@
                         </div>
                     </div>
 
-                    <!-- Peringkat 1 (Tengah - Tertinggi) -->
+                    <!-- Peringkat 1 -->
                     <div id="podium-1" class="flex flex-col items-center animate-podium-1">
                         <i class="fa-solid fa-crown text-amber-400 text-2xl sm:text-3xl mb-1 drop-shadow"></i>
                         <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-full bg-amber-100 border-4 border-amber-400 flex items-center justify-center font-display font-extrabold text-amber-700 text-xl sm:text-2xl shadow-lg mb-2">1</div>
@@ -397,7 +404,7 @@
                         </div>
                     </div>
 
-                    <!-- Peringkat 3 (Kanan) -->
+                    <!-- Peringkat 3 -->
                     <div id="podium-3" class="flex flex-col items-center animate-podium-3">
                         <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-orange-100 border-4 border-orange-300 flex items-center justify-center font-display font-extrabold text-orange-800 text-lg sm:text-xl shadow-md mb-2">3</div>
                         <div class="font-bold text-slate-800 text-xs sm:text-base truncate w-full px-1" id="podium-3-name">-</div>
@@ -409,15 +416,14 @@
                 </div>
             </div>
 
-            <!-- Daftar Peringkat Lengkap (Peringkat 1 sampai 20+) -->
+            <!-- Daftar Peringkat Lengkap -->
             <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl">
                 <div class="flex items-center justify-between mb-4">
-                    <h3 class="text-lg font-extrabold text-slate-900">Daftar Peringkat Lengkap</h3>
-                    <span class="text-xs font-semibold text-slate-500">Diurutkan berdasarkan skor & waktu rata-rata</span>
+                    <h3 class="text-lg font-extrabold text-slate-900">Daftar Peringkat Peserta Aktif</h3>
+                    <span class="text-xs font-semibold text-slate-500">Diurutkan berdasarkan skor & kecepatan</span>
                 </div>
                 
                 <div id="leaderboard-list" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
-                    <!-- Baris peringkat diisi via JS -->
                 </div>
             </div>
 
@@ -433,7 +439,7 @@
                 </button>
                 <button id="btn-finish-quiz" onclick="confirmBackToHome()" class="hidden w-full sm:w-auto py-4 px-8 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-display font-extrabold text-lg btn-3d flex items-center justify-center gap-2">
                     <i class="fa-solid fa-house"></i>
-                    <span>Selesai & Kembali ke Beranda</span>
+                    <span>Tutup Room & Kembali ke Beranda</span>
                 </button>
             </div>
         </section>
@@ -441,14 +447,14 @@
     </main>
 
     <!-- ===================================================================== -->
-    <!-- MODAL TES & PENGATURAN JALUR KONEKSI (TANPA GOOGLE)                  -->
+    <!-- MODAL PENGATURAN SERVER PERSISTEN                                     -->
     <!-- ===================================================================== -->
     <div id="modal-network-settings" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden">
             <div class="p-6 border-b border-slate-100 flex items-center justify-between">
                 <div>
-                    <h3 class="text-xl font-extrabold text-slate-900">Jalur Koneksi Multiplayer</h3>
-                    <p class="text-xs text-slate-500">Tanpa Google / Firebase. Otomatis berpindah jalur jika jalur aktif terputus.</p>
+                    <h3 class="text-xl font-extrabold text-slate-900">Pengaturan Server Multiplayer</h3>
+                    <p class="text-xs text-slate-500">Koneksi terkunci pada server yang dipilih dan otomatis menyambung ulang tanpa keluar room.</p>
                 </div>
                 <button onclick="closeNetworkSettingsModal()" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
                     <i class="fa-solid fa-xmark text-lg"></i>
@@ -457,29 +463,23 @@
 
             <div class="p-6 space-y-4">
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Mode Jalur Utama</label>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Pilih Server Utama</label>
                     <select id="select-transport-mode" onchange="onTransportModeChange(this.value)"
                         class="w-full px-4 py-3 rounded-2xl bg-slate-100 border-2 border-slate-200 font-bold text-slate-800 focus:border-indigo-600 focus:outline-none">
-                        <option value="auto">Otomatis Multi-Jalur (MQTT WebSocket + WebRTC + Tab Lokal)</option>
-                        <option value="mqtt-emqx">MQTT WebSocket Publik — EMQX (broker.emqx.io:8084)</option>
-                        <option value="mqtt-hivemq">MQTT WebSocket Publik — HiveMQ (broker.hivemq.com:8884)</option>
-                        <option value="webrtc">PeerJS WebRTC (STUN/TURN Publik)</option>
-                        <option value="local">BroadcastChannel Saja (Uji Multi-Tab 1 Perangkat)</option>
+                        <option value="mqtt-emqx">Server 1: MQTT EMQX WSS (broker.emqx.io:8084) — Direkomendasikan</option>
+                        <option value="mqtt-hivemq">Server 2: MQTT HiveMQ WSS (broker.hivemq.com:8884)</option>
+                        <option value="local">Mode Lokal (BroadcastChannel — 1 Perangkat Multi-Tab)</option>
                     </select>
                 </div>
 
                 <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2 text-xs">
-                    <div class="font-bold text-slate-700 uppercase tracking-wider">Status Diagnostik Jalur</div>
+                    <div class="font-bold text-slate-700 uppercase tracking-wider">Status Server</div>
                     <div id="diag-mqtt-emqx" class="flex items-center justify-between py-1 border-b border-slate-200/70">
-                        <span class="font-semibold text-slate-700">MQTT Broker EMQX (WSS)</span>
+                        <span class="font-semibold text-slate-700">Server 1 — EMQX WSS</span>
                         <span class="text-slate-400 font-bold">Belum dites</span>
                     </div>
-                    <div id="diag-mqtt-hivemq" class="flex items-center justify-between py-1 border-b border-slate-200/70">
-                        <span class="font-semibold text-slate-700">MQTT Broker HiveMQ (WSS)</span>
-                        <span class="text-slate-400 font-bold">Belum dites</span>
-                    </div>
-                    <div id="diag-webrtc" class="flex items-center justify-between py-1">
-                        <span class="font-semibold text-slate-700">WebRTC PeerJS + STUN/TURN</span>
+                    <div id="diag-mqtt-hivemq" class="flex items-center justify-between py-1">
+                        <span class="font-semibold text-slate-700">Server 2 — HiveMQ WSS</span>
                         <span class="text-slate-400 font-bold">Belum dites</span>
                     </div>
                 </div>
@@ -487,7 +487,7 @@
                 <div class="flex items-center justify-between gap-3 pt-2">
                     <button type="button" onclick="runConnectionDiagnostics()" class="py-3 px-5 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-sm flex items-center gap-2 transition">
                         <i class="fa-solid fa-stethoscope"></i>
-                        <span>Tes Semua Jalur</span>
+                        <span>Tes Ping Server</span>
                     </button>
                     <button type="button" onclick="closeNetworkSettingsModal()" class="py-3 px-6 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition">
                         Selesai
@@ -513,7 +513,6 @@
             </div>
 
             <div class="p-6 overflow-y-auto space-y-6 flex-1" id="editor-questions-list">
-                <!-- Daftar form edit soal akan dirender di sini -->
             </div>
 
             <div class="p-5 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
@@ -522,11 +521,11 @@
                         <i class="fa-solid fa-plus"></i>
                         <span>Tambah Soal</span>
                     </button>
-                    <button onclick="exportQuestionsJSON()" title="Unduh bank soal sebagai file JSON" class="py-2.5 px-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs flex items-center gap-1.5 transition">
+                    <button onclick="exportQuestionsJSON()" class="py-2.5 px-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs flex items-center gap-1.5 transition">
                         <i class="fa-solid fa-download"></i>
                         <span>Ekspor JSON</span>
                     </button>
-                    <label title="Unggah bank soal dari file JSON" class="cursor-pointer py-2.5 px-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs flex items-center gap-1.5 transition">
+                    <label class="cursor-pointer py-2.5 px-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs flex items-center gap-1.5 transition">
                         <i class="fa-solid fa-upload"></i>
                         <span>Impor JSON</span>
                         <input type="file" id="input-import-json" accept=".json" class="hidden" onchange="importQuestionsJSON(event)">
@@ -545,17 +544,19 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- LOGIKA MULTIPLAYER MULTI-JALUR DENGAN FAILOVER OTOMATIS              -->
+    <!-- LOGIKA MULTIPLAYER STABIL, AUTO-RECONNECT & TANPA PIN                 -->
     <!-- ===================================================================== -->
     <script>
-        // 1. KONFIGURASI & STATE GLOBAL (TANPA GOOGLE)
-        const ROOM_PREFIX = 'kuiscepat-v2-room-';
-        const MAX_PLAYERS = 50;
+        // 1. KONFIGURASI SERVER PERSISTEN & TOPIK GLOBAL (TANPA PIN)
+        const APP_NAMESPACE = 'kuiscepat-v3-public';
+        const DISCOVERY_TOPIC = `${APP_NAMESPACE}/active-room`;
+        const MAX_PLAYERS = 60;
+        const PLAYER_TIMEOUT_MS = 6500; // Hapus otomatis jika tidak ada ping selama 6.5 detik
 
         const MQTT_BROKERS = {
             'mqtt-emqx': {
                 id: 'mqtt-emqx',
-                label: 'MQTT EMQX',
+                label: 'Server 1 (EMQX)',
                 host: 'broker.emqx.io',
                 port: 8084,
                 path: '/mqtt',
@@ -563,7 +564,7 @@
             },
             'mqtt-hivemq': {
                 id: 'mqtt-hivemq',
-                label: 'MQTT HiveMQ',
+                label: 'Server 2 (HiveMQ)',
                 host: 'broker.hivemq.com',
                 port: 8884,
                 path: '/mqtt',
@@ -571,26 +572,26 @@
             }
         };
 
-        let preferredTransport = localStorage.getItem('kuiscepat_transport_mode') || 'auto';
-        let activeTransport = null; // 'mqtt-emqx' | 'mqtt-hivemq' | 'webrtc' | 'local'
-        let failedTransports = new Set();
-        let isFailoverInProgress = false;
+        // Terkunci ke server yang sama agar tidak loncat broker
+        let selectedServer = localStorage.getItem('kuiscepat_fixed_server') || 'mqtt-emqx';
+        if (!MQTT_BROKERS[selectedServer] && selectedServer !== 'local') {
+            selectedServer = 'mqtt-emqx';
+        }
 
         let mqttClient = null;
-        let mqttTopicBase = null;
-        let mqttClientId = null;
+        let isMqttConnected = false;
+        let isConnectingMqtt = false;
+        let reconnectTimer = null;
+        let reconnectAttempt = 0;
 
-        let peer = null;
-        let hostConnection = null;
-        let playerConnections = new Map();
         let localChannel = null;
-        let reconnectTimeout = null;
         let hostHeartbeatInterval = null;
-        let playerWatchdogInterval = null;
-        let playerLastSeenHostAt = 0;
+        let hostPruneInterval = null;
+        let playerPingInterval = null;
 
         let role = null; // 'host' | 'player'
-        let roomPin = null;
+        let roomPin = null; // ID sesi unik internal room
+        let discoveredActiveRoom = null; // Info room aktif dari retained message
         let playerId = null;
         let playerName = '';
 
@@ -603,8 +604,12 @@
             questions: []
         };
 
-        // Map/Array Peserta
-        let playersMap = new Map();
+        // Peserta aktif di room (key: normalizedName)
+        let activePlayersMap = new Map();
+        // Arsip poin seluruh peserta yang pernah masuk di room ini (key: normalizedName)
+        // Agar jika peserta keluar (namanya hilang dari room) lalu masuk lagi dengan nama sama, poinnya tetap utuh!
+        let playerScoreArchive = new Map();
+
         let playersList = [];
         let timerInterval = null;
 
@@ -644,28 +649,11 @@
 
         let hostQuestions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
 
-        // Konfigurasi ICE Server STUN/TURN publik (tanpa server Google)
-        const PEER_CONFIG = {
-            debug: 0,
-            config: {
-                iceServers: [
-                    { urls: 'stun:stun.cloudflare.com:3478' },
-                    { urls: 'stun:stun.nextcloud.com:443' },
-                    { urls: 'stun:openrelay.metered.ca:80' },
-                    {
-                        urls: [
-                            'turn:openrelay.metered.ca:80',
-                            'turn:openrelay.metered.ca:443',
-                            'turn:openrelay.metered.ca:443?transport=tcp'
-                        ],
-                        username: 'openrelayproject',
-                        credential: 'openrelayproject'
-                    }
-                ]
-            }
-        };
+        function normalizeNameKey(name) {
+            return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        }
 
-        // 2. INISIALISASI STATUS KONEKSI & MODAL JALUR
+        // 2. KONEKSI PERSISTEN KE SERVER YANG SAMA + AUTO-RECONNECT
         function updateConnectionBadge(text, state = 'online') {
             const badge = document.getElementById('connection-badge');
             const dotMap = {
@@ -683,25 +671,243 @@
             badge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full ${dotMap[state] || dotMap.online}"></span> <span class="${textMap[state] || ''}">${escapeHtml(text)}</span>`;
         }
 
-        function checkNetworkAndPeerSupport() {
-            const selectEl = document.getElementById('select-transport-mode');
-            if (selectEl) selectEl.value = preferredTransport;
-
-            if (typeof Paho !== 'undefined' && typeof Paho.MQTT !== 'undefined') {
-                updateConnectionBadge('Siap (MQTT WSS + WebRTC)', 'online');
-            } else if (typeof Peer !== 'undefined') {
-                updateConnectionBadge('Siap (WebRTC)', 'online');
-            } else if ('BroadcastChannel' in window) {
-                updateConnectionBadge('Siap (Tab Lokal)', 'local');
+        function updateLiveRoomIndicator() {
+            const el = document.getElementById('live-room-indicator');
+            if (!el) return;
+            if (discoveredActiveRoom && discoveredActiveRoom.active && discoveredActiveRoom.status !== 'finished') {
+                el.className = 'text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 flex items-center gap-1.5';
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span> Room Aktif Tersedia!`;
             } else {
-                updateConnectionBadge('Jalur Terbatas', 'error');
+                el.className = 'text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 flex items-center gap-1.5';
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400"></span> Menunggu Host Membuka Room`;
             }
         }
 
-        window.addEventListener('DOMContentLoaded', checkNetworkAndPeerSupport);
+        function getPersistentClientId() {
+            let cid = sessionStorage.getItem('kuiscepat_mqtt_cid');
+            if (!cid) {
+                cid = 'kc-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now().toString(36);
+                sessionStorage.setItem('kuiscepat_mqtt_cid', cid);
+            }
+            return cid;
+        }
 
+        function initBroadcastChannel() {
+            if ('BroadcastChannel' in window && !localChannel) {
+                localChannel = new BroadcastChannel(APP_NAMESPACE);
+                localChannel.onmessage = (event) => {
+                    handleIncomingPacket(event.data);
+                };
+            }
+        }
+
+        function connectPersistentServer(isReconnect = false) {
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+                reconnectTimer = null;
+            }
+            initBroadcastChannel();
+
+            if (selectedServer === 'local') {
+                isMqttConnected = false;
+                updateConnectionBadge('Mode Tab Lokal Aktif', 'local');
+                return;
+            }
+
+            if (isConnectingMqtt) return;
+            if (mqttClient && mqttClient.isConnected()) {
+                isMqttConnected = true;
+                return;
+            }
+
+            const broker = MQTT_BROKERS[selectedServer];
+            isConnectingMqtt = true;
+
+            if (isReconnect) {
+                updateConnectionBadge(`Menyambung ulang ke ${broker.label}...`, 'connecting');
+            } else {
+                updateConnectionBadge(`Menghubungkan ${broker.label}...`, 'connecting');
+            }
+
+            const cid = getPersistentClientId();
+            const client = new Paho.MQTT.Client(broker.host, Number(broker.port), broker.path, cid);
+
+            client.onConnectionLost = (responseObject) => {
+                isMqttConnected = false;
+                isConnectingMqtt = false;
+                if (responseObject && responseObject.errorCode !== 0) {
+                    // Terputus: JANGAN keluar dari room/kuis, langsung reconnect ke server yang sama!
+                    scheduleSameServerReconnect();
+                }
+            };
+
+            client.onMessageArrived = (message) => {
+                try {
+                    const data = JSON.parse(message.payloadString);
+                    handleIncomingPacket(data);
+                } catch (e) {}
+            };
+
+            const connectOpts = {
+                useSSL: broker.useSSL,
+                timeout: 6,
+                keepAliveInterval: 15, // Ping setiap 15 detik agar koneksi WebSocket tidak pernah idle/diputus proxy
+                cleanSession: false,   // Pertahankan langganan sesi di server yang sama saat reconnect
+                onSuccess: () => {
+                    mqttClient = client;
+                    isMqttConnected = true;
+                    isConnectingMqtt = false;
+                    reconnectAttempt = 0;
+
+                    updateConnectionBadge(`${broker.label} • Terhubung`, 'online');
+                    subscribeActiveTopics();
+
+                    if (isReconnect) {
+                        onServerReconnected();
+                    }
+                },
+                onFailure: () => {
+                    isMqttConnected = false;
+                    isConnectingMqtt = false;
+                    scheduleSameServerReconnect();
+                }
+            };
+
+            // Jika sedang berperan sebagai peserta, pasang Last Will agar jika tab ditutup paksa server langsung menghapus namanya
+            if (role === 'player' && roomPin && playerName) {
+                const lwtMsg = new Paho.MQTT.Message(JSON.stringify({
+                    type: 'LEAVE',
+                    senderRole: 'player',
+                    pin: roomPin,
+                    playerId: playerId,
+                    name: playerName,
+                    ts: Date.now()
+                }));
+                lwtMsg.destinationName = `${APP_NAMESPACE}/room/${roomPin}/to-host`;
+                lwtMsg.qos = 1;
+                lwtMsg.retained = false;
+                connectOpts.willMessage = lwtMsg;
+            }
+
+            try {
+                client.connect(connectOpts);
+            } catch (e) {
+                isConnectingMqtt = false;
+                scheduleSameServerReconnect();
+            }
+        }
+
+        function scheduleSameServerReconnect() {
+            if (selectedServer === 'local') return;
+            if (reconnectTimer) return;
+
+            reconnectAttempt++;
+            const delayMs = Math.min(4000, 800 + reconnectAttempt * 500);
+            const brokerLabel = MQTT_BROKERS[selectedServer].label;
+            updateConnectionBadge(`Koneksi terputus, menyambung ulang (${brokerLabel})...`, 'connecting');
+
+            reconnectTimer = setTimeout(() => {
+                reconnectTimer = null;
+                connectPersistentServer(true);
+            }, delayMs);
+        }
+
+        function subscribeActiveTopics() {
+            if (!mqttClient || !mqttClient.isConnected()) return;
+            try {
+                mqttClient.subscribe(DISCOVERY_TOPIC, { qos: 1 });
+                if (role === 'host' && roomPin) {
+                    mqttClient.subscribe(`${APP_NAMESPACE}/room/${roomPin}/to-host`, { qos: 1 });
+                } else if (role === 'player' && roomPin) {
+                    mqttClient.subscribe(`${APP_NAMESPACE}/room/${roomPin}/to-players`, { qos: 1 });
+                }
+            } catch (e) {}
+        }
+
+        // Dipanggil otomatis begitu berhasil tersambung ulang ke server yang sama
+        function onServerReconnected() {
+            const brokerLabel = MQTT_BROKERS[selectedServer].label;
+            if (role === 'host' && roomPin) {
+                publishRoomDiscovery(true);
+                syncSortedPlayersAndBroadcast();
+                showToast(`Tersambung kembali ke ${brokerLabel}. Sesi Host berlanjut!`, 'success');
+            } else if (role === 'player' && roomPin && playerName) {
+                // Kirim ulang JOIN otomatis agar tetap terdaftar dan melanjutkan soal aktif tanpa keluar
+                sendToHost({
+                    type: 'JOIN',
+                    playerId: playerId,
+                    name: playerName,
+                    isReconnect: true
+                });
+                showToast(`Tersambung kembali ke ${brokerLabel}. Melanjutkan kuis!`, 'success');
+            }
+        }
+
+        function publishMqtt(topic, payloadObj, retained = false) {
+            if (!mqttClient || !mqttClient.isConnected()) return false;
+            try {
+                const msg = new Paho.MQTT.Message(JSON.stringify(payloadObj));
+                msg.destinationName = topic;
+                msg.qos = 1;
+                msg.retained = retained;
+                mqttClient.send(msg);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // Deteksi koneksi internet perangkat kembali online / tab kembali aktif
+        window.addEventListener('online', () => {
+            if (!isMqttConnected && selectedServer !== 'local') {
+                connectPersistentServer(true);
+            }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                if (!isMqttConnected && selectedServer !== 'local') {
+                    connectPersistentServer(true);
+                } else if (role === 'player' && roomPin && playerName) {
+                    sendToHost({ type: 'PING', playerId, name: playerName });
+                }
+            }
+        });
+
+        // Saat tab/browser ditutup oleh peserta: langsung kirim sinyal LEAVE agar nama langsung hilang dari room
+        window.addEventListener('pagehide', () => {
+            if (role === 'player' && roomPin && playerName) {
+                const leavePayload = {
+                    type: 'LEAVE',
+                    senderRole: 'player',
+                    pin: roomPin,
+                    playerId: playerId,
+                    name: playerName,
+                    ts: Date.now()
+                };
+                publishMqtt(`${APP_NAMESPACE}/room/${roomPin}/to-host`, leavePayload, false);
+                if (localChannel) {
+                    try { localChannel.postMessage(leavePayload); } catch (e) {}
+                }
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const selectEl = document.getElementById('select-transport-mode');
+            if (selectEl) selectEl.value = selectedServer;
+
+            // Isi otomatis nama terakhir jika ada
+            const savedName = sessionStorage.getItem('kuiscepat_player_name');
+            if (savedName) {
+                document.getElementById('input-player-name').value = savedName;
+            }
+
+            connectPersistentServer(false);
+        });
+
+        // Modal Pengaturan Server
         function openNetworkSettingsModal() {
-            document.getElementById('select-transport-mode').value = preferredTransport;
+            document.getElementById('select-transport-mode').value = selectedServer;
             document.getElementById('modal-network-settings').classList.remove('hidden');
         }
 
@@ -709,25 +915,20 @@
             document.getElementById('modal-network-settings').classList.add('hidden');
         }
 
-        function onTransportModeChange(newMode) {
-            preferredTransport = newMode;
-            failedTransports.clear();
-            try { localStorage.setItem('kuiscepat_transport_mode', newMode); } catch (e) {}
-            const labels = {
-                'auto': 'Otomatis Multi-Jalur',
-                'mqtt-emqx': 'MQTT EMQX (WSS)',
-                'mqtt-hivemq': 'MQTT HiveMQ (WSS)',
-                'webrtc': 'PeerJS WebRTC',
-                'local': 'Tab Lokal (BroadcastChannel)'
-            };
-            showToast(`Jalur koneksi diatur ke: ${labels[newMode] || newMode}`, 'info');
-            if (!role) {
-                checkNetworkAndPeerSupport();
-            } else if (role === 'player' && roomPin && playerName) {
-                triggerPlayerFailover(activeTransport, true);
-            } else if (role === 'host' && roomPin) {
-                triggerHostFailover(activeTransport, true);
+        function onTransportModeChange(newServer) {
+            selectedServer = newServer;
+            localStorage.setItem('kuiscepat_fixed_server', newServer);
+            reconnectAttempt = 0;
+
+            if (mqttClient) {
+                try {
+                    mqttClient.onConnectionLost = null;
+                    if (mqttClient.isConnected()) mqttClient.disconnect();
+                } catch (e) {}
+                mqttClient = null;
+                isMqttConnected = false;
             }
+            connectPersistentServer(Boolean(role));
         }
 
         function setDiagStatus(elementId, statusText, colorClass) {
@@ -742,13 +943,8 @@
 
         function testSingleMqttBroker(brokerCfg, diagElementId) {
             return new Promise((resolve) => {
-                if (typeof Paho === 'undefined' || !Paho.MQTT) {
-                    setDiagStatus(diagElementId, 'Library MQTT tidak dimuat', 'text-rose-600');
-                    resolve(false);
-                    return;
-                }
                 setDiagStatus(diagElementId, 'Menguji...', 'text-amber-600');
-                const testId = 'kuiscepat-probe-' + Math.random().toString(36).substring(2, 9);
+                const testId = 'kc-probe-' + Math.random().toString(36).substring(2, 9);
                 const client = new Paho.MQTT.Client(brokerCfg.host, Number(brokerCfg.port), brokerCfg.path, testId);
 
                 let settled = false;
@@ -757,79 +953,33 @@
                     settled = true;
                     clearTimeout(timeoutId);
                     setDiagStatus(diagElementId, label, cls);
-                    try {
-                        if (client.isConnected()) client.disconnect();
-                    } catch (e) {}
+                    try { if (client.isConnected()) client.disconnect(); } catch (e) {}
                     resolve(ok);
                 };
 
-                const timeoutId = setTimeout(() => {
-                    finish(false, 'Timeout / Diblokir', 'text-rose-600');
-                }, 5000);
-
-                client.onConnectionLost = () => {
-                    finish(false, 'Terputus', 'text-rose-600');
-                };
-
+                const timeoutId = setTimeout(() => finish(false, 'Timeout', 'text-rose-600'), 5000);
                 try {
                     client.connect({
                         useSSL: brokerCfg.useSSL,
                         timeout: 4,
-                        onSuccess: () => finish(true, 'Terhubung (OK)', 'text-emerald-600'),
+                        onSuccess: () => finish(true, 'Online (Siap)', 'text-emerald-600'),
                         onFailure: () => finish(false, 'Gagal Terhubung', 'text-rose-600')
                     });
                 } catch (err) {
-                    finish(false, 'Error Jaringan', 'text-rose-600');
-                }
-            });
-        }
-
-        function testWebRtcSignaling() {
-            return new Promise((resolve) => {
-                if (typeof Peer === 'undefined') {
-                    setDiagStatus('diag-webrtc', 'PeerJS tidak dimuat', 'text-rose-600');
-                    resolve(false);
-                    return;
-                }
-                setDiagStatus('diag-webrtc', 'Menguji...', 'text-amber-600');
-                let settled = false;
-                let probePeer = null;
-                const finish = (ok, label, cls) => {
-                    if (settled) return;
-                    settled = true;
-                    clearTimeout(timeoutId);
-                    setDiagStatus('diag-webrtc', label, cls);
-                    if (probePeer) {
-                        try { probePeer.destroy(); } catch (e) {}
-                    }
-                    resolve(ok);
-                };
-
-                const timeoutId = setTimeout(() => {
-                    finish(false, 'Timeout / Diblokir', 'text-rose-600');
-                }, 6000);
-
-                try {
-                    probePeer = new Peer(PEER_CONFIG);
-                    probePeer.on('open', () => finish(true, 'Server Peer Aktif', 'text-emerald-600'));
-                    probePeer.on('error', () => finish(false, 'Gagal / Diblokir', 'text-rose-600'));
-                } catch (e) {
-                    finish(false, 'Error WebRTC', 'text-rose-600');
+                    finish(false, 'Error', 'text-rose-600');
                 }
             });
         }
 
         async function runConnectionDiagnostics() {
-            showToast('Sedang menguji jalur koneksi...', 'info');
             await Promise.all([
                 testSingleMqttBroker(MQTT_BROKERS['mqtt-emqx'], 'diag-mqtt-emqx'),
-                testSingleMqttBroker(MQTT_BROKERS['mqtt-hivemq'], 'diag-mqtt-hivemq'),
-                testWebRtcSignaling()
+                testSingleMqttBroker(MQTT_BROKERS['mqtt-hivemq'], 'diag-mqtt-hivemq')
             ]);
-            showToast('Diagnostik jalur koneksi selesai.', 'success');
+            showToast('Pengecekan server selesai.', 'success');
         }
 
-        // Fungsi Helper Notifikasi Toast
+        // Toast Helper
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
@@ -846,127 +996,91 @@
                 warning: 'fa-bolt'
             };
             toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl border ${colors[type] || colors.info} transform transition-all duration-300`;
-            toast.innerHTML = `<i class="fa-solid ${icons[type]} text-lg"></i><span class="text-sm font-semibold">${message}</span>`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]} text-lg"></i><span class="text-sm font-semibold">${escapeHtml(message)}</span>`;
             container.appendChild(toast);
             setTimeout(() => {
                 toast.classList.add('opacity-0', '-translate-y-2');
                 setTimeout(() => toast.remove(), 300);
-            }, 3800);
+            }, 3500);
         }
 
-        // Navigasi Antar Tampilan
         function switchView(viewId) {
             const views = ['view-landing', 'view-host-lobby', 'view-player-lobby', 'view-quiz-active', 'view-leaderboard'];
             views.forEach(id => document.getElementById(id).classList.add('hidden'));
             document.getElementById(viewId).classList.remove('hidden');
         }
 
-        // Membersihkan socket transport tanpa menghapus status kuis/room saat failover
-        function cleanupTransportSockets(keepLocalChannel = true) {
-            if (reconnectTimeout) {
-                clearTimeout(reconnectTimeout);
-                reconnectTimeout = null;
-            }
-            if (mqttClient) {
-                try {
-                    mqttClient.onConnectionLost = null;
-                    mqttClient.onMessageArrived = null;
-                    if (mqttClient.isConnected()) mqttClient.disconnect();
-                } catch (e) {}
-                mqttClient = null;
-            }
-            if (hostConnection) {
-                try {
-                    hostConnection.on('close', null);
-                    hostConnection.on('error', null);
-                    hostConnection.close();
-                } catch (e) {}
-                hostConnection = null;
-            }
-            playerConnections.forEach(conn => {
-                try { conn.close(); } catch (e) {}
-            });
-            playerConnections.clear();
-            if (peer) {
-                try {
-                    peer.destroy();
-                } catch (e) {}
-                peer = null;
-            }
-            if (!keepLocalChannel && localChannel) {
-                try { localChannel.close(); } catch (e) {}
-                localChannel = null;
-            }
-        }
-
-        function cleanupConnections() {
-            if (timerInterval) clearInterval(timerInterval);
-            if (hostHeartbeatInterval) {
-                clearInterval(hostHeartbeatInterval);
-                hostHeartbeatInterval = null;
-            }
-            if (playerWatchdogInterval) {
-                clearInterval(playerWatchdogInterval);
-                playerWatchdogInterval = null;
-            }
-            cleanupTransportSockets(false);
-            activeTransport = null;
-            failedTransports.clear();
-            isFailoverInProgress = false;
+        function stopRoleIntervals() {
+            if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+            if (hostHeartbeatInterval) { clearInterval(hostHeartbeatInterval); hostHeartbeatInterval = null; }
+            if (hostPruneInterval) { clearInterval(hostPruneInterval); hostPruneInterval = null; }
+            if (playerPingInterval) { clearInterval(playerPingInterval); playerPingInterval = null; }
         }
 
         function confirmBackToHome() {
-            cleanupConnections();
+            if (role === 'host' && roomPin) {
+                // Bersihkan status room aktif agar peserta tahu room ditutup
+                publishRoomDiscovery(false);
+                broadcastToAllPlayers({ type: 'ROOM_CLOSED' });
+            } else if (role === 'player' && roomPin && playerName) {
+                sendToHost({
+                    type: 'LEAVE',
+                    playerId: playerId,
+                    name: playerName
+                });
+            }
+
+            stopRoleIntervals();
             role = null;
             roomPin = null;
             playerId = null;
-            playersMap.clear();
+            activePlayersMap.clear();
+            playerScoreArchive.clear();
             playersList = [];
-            checkNetworkAndPeerSupport();
             switchView('view-landing');
         }
 
-        // Susun urutan kandidat jalur dengan memprioritaskan jalur yang belum gagal
-        function getOrderedCandidates(baseCandidates, excludeCurrent = null) {
-            if (excludeCurrent) {
-                failedTransports.add(excludeCurrent);
-            }
-            // Jika semua kandidat sudah masuk daftar gagal, reset agar bisa dicoba ulang memutar
-            if (baseCandidates.every(c => failedTransports.has(c))) {
-                failedTransports.clear();
-                if (excludeCurrent && baseCandidates.length > 1) {
-                    failedTransports.add(excludeCurrent);
+        // =====================================================================
+        // 3. ROUTER PESAN MASUK (HOST & PESERTA)
+        // =====================================================================
+        function handleIncomingPacket(msg) {
+            if (!msg || !msg.type) return;
+
+            // Update info room aktif untuk halaman depan (Discovery Tanpa PIN)
+            if (msg.type === 'DISCOVERY') {
+                if (msg.active && msg.status !== 'finished') {
+                    discoveredActiveRoom = msg;
+                } else if (discoveredActiveRoom && discoveredActiveRoom.pin === msg.pin) {
+                    discoveredActiveRoom = null;
                 }
+                updateLiveRoomIndicator();
+                return;
             }
-            const healthy = baseCandidates.filter(c => !failedTransports.has(c));
-            const fallback = baseCandidates.filter(c => failedTransports.has(c));
-            return [...healthy, ...fallback];
-        }
 
-        function getTransportLabel(mode) {
-            if (mode === 'mqtt-emqx') return MQTT_BROKERS['mqtt-emqx'].label;
-            if (mode === 'mqtt-hivemq') return MQTT_BROKERS['mqtt-hivemq'].label;
-            if (mode === 'webrtc') return 'WebRTC';
-            if (mode === 'local') return 'Tab Lokal';
-            return 'Multi-Jalur';
+            // Jika sedang di halaman depan & ada peserta meminta info room aktif
+            if (msg.type === 'WHO_IS_HOST' && role === 'host' && roomPin && roomState.status !== 'finished') {
+                publishRoomDiscovery(true);
+                return;
+            }
+
+            if (role === 'host' && msg.pin === roomPin && msg.senderRole === 'player') {
+                handleHostIncomingMessage(msg);
+            } else if (role === 'player' && msg.pin === roomPin && msg.senderRole === 'host') {
+                handlePlayerIncomingMessage(msg);
+            }
         }
 
         // =====================================================================
-        // 3. MODE HOST: MEMBUAT ROOM MULTI-JALUR + FAILOVER OTOMATIS
+        // 4. MODE HOST: MEMBUKA ROOM PUBLIK TANPA PIN & ARSIP POIN PESERTA
         // =====================================================================
-        document.getElementById('btn-create-room').addEventListener('click', async () => {
-            const btn = document.getElementById('btn-create-room');
-            btn.disabled = true;
-            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Menghubungkan Room...</span>`;
-
-            cleanupConnections();
+        document.getElementById('btn-create-room').addEventListener('click', () => {
+            stopRoleIntervals();
             role = 'host';
-            playersMap.clear();
+            activePlayersMap.clear();
+            playerScoreArchive.clear();
             playersList = [];
 
-            const generatedPin = Math.floor(100000 + Math.random() * 900000).toString();
-            roomPin = generatedPin;
-
+            roomPin = Math.floor(100000 + Math.random() * 900000).toString();
             roomState = {
                 status: 'lobby',
                 currentQuestionIndex: 0,
@@ -975,300 +1089,111 @@
                 questions: JSON.parse(JSON.stringify(hostQuestions))
             };
 
-            if ('BroadcastChannel' in window) {
-                localChannel = new BroadcastChannel(`${ROOM_PREFIX}${roomPin}`);
-                localChannel.onmessage = (event) => {
-                    handleHostIncomingMessage(event.data, null);
-                };
-            }
+            subscribeActiveTopics();
+            publishRoomDiscovery(true);
 
-            const connectedMode = await establishHostTransport(getHostTransportCandidates(), false);
-
-            if (!connectedMode) {
-                btn.disabled = false;
-                btn.innerHTML = `<i class="fa-solid fa-plus-circle"></i> <span>Buat Room Baru Sekarang</span>`;
-                updateConnectionBadge('Gagal Terhubung', 'error');
-                showToast("Semua jalur koneksi terblokir jaringan. Coba buka menu 'Jalur Koneksi' atau ganti jaringan.", "error");
-                return;
-            }
-
+            // Heartbeat Host setiap 2.5 detik + pengumuman room aktif
             hostHeartbeatInterval = setInterval(() => {
-                if (role === 'host') {
+                if (role === 'host' && roomPin) {
+                    publishRoomDiscovery(roomState.status !== 'finished');
                     broadcastToAllPlayers({
                         type: 'HEARTBEAT',
                         roomState: getSanitizedRoomStateForPlayer(),
                         players: getSortedPlayersArray()
                     });
                 }
-            }, 3000);
+            }, 2500);
 
-            setupHostLobbySuccess(btn);
-        });
+            // Deteksi peserta yang terputus/keluar: langsung hapus namanya dari room aktif,
+            // tetapi simpan datanya di playerScoreArchive!
+            hostPruneInterval = setInterval(() => {
+                if (role !== 'host') return;
+                const now = Date.now();
+                let removedAny = false;
 
-        function getHostTransportCandidates() {
-            if (preferredTransport === 'mqtt-emqx') return ['mqtt-emqx', 'mqtt-hivemq', 'webrtc', 'local'];
-            if (preferredTransport === 'mqtt-hivemq') return ['mqtt-hivemq', 'mqtt-emqx', 'webrtc', 'local'];
-            if (preferredTransport === 'webrtc') return ['webrtc', 'mqtt-emqx', 'mqtt-hivemq', 'local'];
-            if (preferredTransport === 'local') return ['local'];
-            return ['mqtt-emqx', 'mqtt-hivemq', 'webrtc', 'local'];
-        }
-
-        async function establishHostTransport(candidates, isFailover = false) {
-            for (const mode of candidates) {
-                if (role !== 'host') return null;
-                if (isFailover) {
-                    updateConnectionBadge(`Pindah ke ${getTransportLabel(mode)}...`, 'connecting');
+                for (const [nameKey, p] of activePlayersMap.entries()) {
+                    if (now - p.lastSeenAt > PLAYER_TIMEOUT_MS) {
+                        // Simpan salinan terakhir ke arsip poin sebelum dihapus dari tampilan aktif
+                        playerScoreArchive.set(nameKey, Object.assign({}, p));
+                        activePlayersMap.delete(nameKey);
+                        removedAny = true;
+                    }
                 }
 
-                if (mode === 'local') {
-                    if (localChannel) {
-                        activeTransport = 'local';
-                        updateConnectionBadge(`Host Aktif (Tab Lokal) • PIN ${roomPin}`, 'local');
-                        return 'local';
-                    }
-                } else if (mode === 'mqtt-emqx' || mode === 'mqtt-hivemq') {
-                    const ok = await connectHostMqtt(MQTT_BROKERS[mode]);
-                    if (ok) {
-                        activeTransport = mode;
-                        updateConnectionBadge(`Host Aktif (${MQTT_BROKERS[mode].label}) • PIN ${roomPin}`, 'online');
-                        return mode;
-                    }
-                    failedTransports.add(mode);
-                } else if (mode === 'webrtc') {
-                    const ok = await connectHostWebRtc();
-                    if (ok) {
-                        activeTransport = 'webrtc';
-                        updateConnectionBadge(`Host Aktif (WebRTC) • PIN ${roomPin}`, 'online');
-                        return 'webrtc';
-                    }
-                    failedTransports.add(mode);
+                if (removedAny) {
+                    syncSortedPlayersAndBroadcast();
                 }
-            }
-            return null;
-        }
+            }, 1500);
 
-        async function triggerHostFailover(failedMode, manualSwitch = false) {
-            if (role !== 'host' || roomState.status === 'finished' || isFailoverInProgress) return;
-            isFailoverInProgress = true;
-            updateConnectionBadge('Koneksi Host terputus, pindah server...', 'connecting');
-            if (!manualSwitch) {
-                showToast("Koneksi jalur Host terputus. Otomatis pindah ke jalur lain tanpa menutup kuis...", "warning");
-            }
-
-            cleanupTransportSockets(true);
-            const ordered = getOrderedCandidates(getHostTransportCandidates(), manualSwitch ? null : failedMode);
-            const nextMode = await establishHostTransport(ordered, true);
-            isFailoverInProgress = false;
-
-            if (nextMode) {
-                syncSortedPlayersAndBroadcast();
-                showToast(`Host berhasil terhubung ke ${getTransportLabel(nextMode)}. Kuis berlanjut!`, "success");
-            } else {
-                updateConnectionBadge('Mencoba ulang jalur Host...', 'connecting');
-                reconnectTimeout = setTimeout(() => {
-                    failedTransports.clear();
-                    triggerHostFailover(null, false);
-                }, 3000);
-            }
-        }
-
-        function connectHostMqtt(brokerCfg) {
-            return new Promise((resolve) => {
-                if (typeof Paho === 'undefined' || !Paho.MQTT) {
-                    resolve(false);
-                    return;
-                }
-                mqttTopicBase = `${ROOM_PREFIX}${roomPin}`;
-                mqttClientId = `kuiscepat-host-${roomPin}-${Math.random().toString(36).substring(2, 7)}`;
-                const client = new Paho.MQTT.Client(brokerCfg.host, Number(brokerCfg.port), brokerCfg.path, mqttClientId);
-
-                let settled = false;
-                const finish = (ok) => {
-                    if (settled) return;
-                    settled = true;
-                    clearTimeout(timeoutId);
-                    if (!ok) {
-                        try {
-                            if (client.isConnected()) client.disconnect();
-                        } catch (e) {}
-                        if (mqttClient === client) mqttClient = null;
-                    }
-                    resolve(ok);
-                };
-
-                const timeoutId = setTimeout(() => finish(false), 6000);
-
-                client.onConnectionLost = (resp) => {
-                    if (!settled) {
-                        finish(false);
-                        return;
-                    }
-                    if (role === 'host' && resp.errorCode !== 0 && roomState.status !== 'finished') {
-                        triggerHostFailover(brokerCfg.id, false);
-                    }
-                };
-
-                client.onMessageArrived = (message) => {
-                    try {
-                        const data = JSON.parse(message.payloadString);
-                        if (data && data.senderRole === 'player') {
-                            handleHostIncomingMessage(data, null);
-                        }
-                    } catch (e) {}
-                };
-
-                try {
-                    client.connect({
-                        useSSL: brokerCfg.useSSL,
-                        timeout: 5,
-                        onSuccess: () => {
-                            mqttClient = client;
-                            client.subscribe(`${mqttTopicBase}/to-host`, { qos: 1 });
-                            sendMqttMessage(`${mqttTopicBase}/room-status`, {
-                                type: 'ROOM_ALIVE',
-                                pin: roomPin,
-                                status: roomState.status,
-                                ts: Date.now()
-                            }, true);
-                            finish(true);
-                        },
-                        onFailure: () => finish(false)
-                    });
-                } catch (e) {
-                    finish(false);
-                }
-            });
-        }
-
-        function connectHostWebRtc() {
-            return new Promise((resolve) => {
-                if (typeof Peer === 'undefined') {
-                    resolve(false);
-                    return;
-                }
-                const hostPeerId = `${ROOM_PREFIX}${roomPin}`;
-                let settled = false;
-                const finish = (ok) => {
-                    if (settled) return;
-                    settled = true;
-                    clearTimeout(timeoutId);
-                    resolve(ok);
-                };
-
-                const timeoutId = setTimeout(() => finish(false), 7000);
-
-                try {
-                    peer = new Peer(hostPeerId, PEER_CONFIG);
-
-                    peer.on('open', () => {
-                        finish(true);
-                    });
-
-                    peer.on('connection', (conn) => {
-                        conn.on('open', () => {
-                            conn.on('data', (data) => {
-                                handleHostIncomingMessage(data, conn);
-                            });
-                        });
-
-                        conn.on('close', () => {
-                            for (let [pId, pConn] of playerConnections.entries()) {
-                                if (pConn === conn) {
-                                    playerConnections.delete(pId);
-                                    const p = playersMap.get(pId);
-                                    if (p) {
-                                        p.connected = false;
-                                        syncSortedPlayersAndBroadcast();
-                                    }
-                                    break;
-                                }
-                            }
-                        });
-                    });
-
-                    peer.on('disconnected', () => {
-                        if (role === 'host' && roomState.status !== 'finished') {
-                            triggerHostFailover('webrtc', false);
-                        }
-                    });
-
-                    peer.on('error', () => {
-                        if (!settled) {
-                            finish(false);
-                        } else if (role === 'host' && roomState.status !== 'finished') {
-                            triggerHostFailover('webrtc', false);
-                        }
-                    });
-                } catch (e) {
-                    finish(false);
-                }
-            });
-        }
-
-        function sendMqttMessage(topic, payloadObj, retained = false) {
-            if (!mqttClient || !mqttClient.isConnected()) return false;
-            try {
-                const msg = new Paho.MQTT.Message(JSON.stringify(payloadObj));
-                msg.destinationName = topic;
-                msg.qos = 1;
-                msg.retained = retained;
-                mqttClient.send(msg);
-                return true;
-            } catch (e) {
-                return false;
-            }
-        }
-
-        function setupHostLobbySuccess(btn) {
-            btn.disabled = false;
-            btn.innerHTML = `<i class="fa-solid fa-plus-circle"></i> <span>Buat Room Baru Sekarang</span>`;
             document.getElementById('host-room-pin').textContent = roomPin;
             document.getElementById('host-question-count').textContent = roomState.questions.length;
             updatePlayersUI();
             switchView('view-host-lobby');
-            showToast(`Room ${roomPin} aktif! Bagikan PIN kepada peserta.`, "success");
+            showToast("Room dibuka! Peserta sekarang bisa langsung masuk tanpa PIN.", "success");
+        });
+
+        function publishRoomDiscovery(isActive) {
+            const payload = {
+                type: 'DISCOVERY',
+                active: isActive,
+                pin: roomPin,
+                status: roomState.status,
+                ts: Date.now()
+            };
+            publishMqtt(DISCOVERY_TOPIC, payload, true);
+            if (localChannel) {
+                try { localChannel.postMessage(payload); } catch (e) {}
+            }
         }
 
-        function copyRoomPin() {
-            if (!roomPin) return;
-            const tempInput = document.createElement('input');
-            tempInput.value = roomPin;
-            document.body.appendChild(tempInput);
-            tempInput.select();
-            document.execCommand('copy');
-            document.body.removeChild(tempInput);
-            showToast(`PIN Room ${roomPin} disalin!`, "success");
-        }
-
-        // Proses pesan masuk di sisi Host dari Peserta
-        function handleHostIncomingMessage(msg, conn) {
-            if (!msg || !msg.type) return;
+        function handleHostIncomingMessage(msg) {
+            const cleanName = String(msg.name || 'Peserta').trim().slice(0, 20);
+            const nameKey = normalizeNameKey(cleanName);
+            if (!nameKey) return;
 
             if (msg.type === 'JOIN') {
-                if (playersMap.size >= MAX_PLAYERS && !playersMap.has(msg.playerId)) {
-                    if (conn && conn.open) conn.send({ type: 'ERROR', message: 'Room sudah penuh (Maksimal 50 peserta).' });
+                if (activePlayersMap.size >= MAX_PLAYERS && !activePlayersMap.has(nameKey)) {
+                    broadcastToAllPlayers({
+                        type: 'JOIN_REJECTED',
+                        targetPlayerId: msg.playerId,
+                        message: 'Room sudah penuh.'
+                    });
                     return;
                 }
                 if (roomState.status === 'finished') {
-                    if (conn && conn.open) conn.send({ type: 'ERROR', message: 'Kuis pada room ini sudah selesai.' });
+                    broadcastToAllPlayers({
+                        type: 'JOIN_REJECTED',
+                        targetPlayerId: msg.playerId,
+                        message: 'Kuis pada room ini sudah selesai.'
+                    });
                     return;
                 }
 
-                const pId = msg.playerId;
-                const cleanName = String(msg.name || 'Peserta').trim().slice(0, 20);
+                let playerRecord = null;
+                let restored = false;
 
-                if (conn) {
-                    playerConnections.set(pId, conn);
-                }
-
-                if (playersMap.has(pId)) {
-                    const existing = playersMap.get(pId);
-                    existing.name = cleanName;
-                    existing.connected = true;
-                } else {
-                    playersMap.set(pId, {
-                        id: pId,
+                if (activePlayersMap.has(nameKey)) {
+                    // Nama sedang aktif (misal auto-reconnect setelah jaringan putus sebentar)
+                    playerRecord = activePlayersMap.get(nameKey);
+                    playerRecord.id = msg.playerId;
+                    playerRecord.name = cleanName;
+                    playerRecord.lastSeenAt = Date.now();
+                } else if (playerScoreArchive.has(nameKey)) {
+                    // Peserta sebelumnya keluar (namanya sudah hilang dari room), lalu login lagi dengan NAMA SAMA -> pulihkan poin!
+                    const archived = playerScoreArchive.get(nameKey);
+                    playerRecord = Object.assign({}, archived, {
+                        id: msg.playerId,
                         name: cleanName,
+                        lastSeenAt: Date.now()
+                    });
+                    activePlayersMap.set(nameKey, playerRecord);
+                    restored = true;
+                } else {
+                    // Peserta baru pertama kali masuk
+                    playerRecord = {
+                        id: msg.playerId,
+                        name: cleanName,
+                        nameKey: nameKey,
                         score: 0,
                         correctCount: 0,
                         answeredCount: 0,
@@ -1277,34 +1202,64 @@
                         lastChoice: -1,
                         lastPointsEarned: 0,
                         lastResponseTimeSec: 0,
-                        connected: true,
-                        joinedAt: Date.now()
-                    });
+                        joinedAt: Date.now(),
+                        lastSeenAt: Date.now()
+                    };
+                    activePlayersMap.set(nameKey, playerRecord);
                 }
+
+                // Simpan juga ke arsip
+                playerScoreArchive.set(nameKey, Object.assign({}, playerRecord));
 
                 const ackPayload = {
                     type: 'JOIN_ACK',
+                    targetPlayerId: msg.playerId,
+                    restored: restored,
+                    restoredScore: playerRecord.score,
                     roomState: getSanitizedRoomStateForPlayer(),
                     players: getSortedPlayersArray()
                 };
-                if (conn && conn.open) conn.send(ackPayload);
-                if (localChannel) localChannel.postMessage(ackPayload);
-
+                broadcastToAllPlayers(ackPayload);
                 syncSortedPlayersAndBroadcast();
-            } 
+            }
+            else if (msg.type === 'PING') {
+                const p = activePlayersMap.get(nameKey);
+                if (p) {
+                    p.id = msg.playerId;
+                    p.lastSeenAt = Date.now();
+                } else if (playerScoreArchive.has(nameKey) && roomState.status !== 'finished') {
+                    // Jika ping masuk setelah sempat timeout singkat, pulihkan otomatis
+                    const restoredPlayer = Object.assign({}, playerScoreArchive.get(nameKey), {
+                        id: msg.playerId,
+                        name: cleanName,
+                        lastSeenAt: Date.now()
+                    });
+                    activePlayersMap.set(nameKey, restoredPlayer);
+                    syncSortedPlayersAndBroadcast();
+                }
+            }
+            else if (msg.type === 'LEAVE') {
+                // Peserta keluar: langsung hapus namanya dari room aktif, tapi SIMPAN poinnya di playerScoreArchive
+                const p = activePlayersMap.get(nameKey);
+                if (p) {
+                    playerScoreArchive.set(nameKey, Object.assign({}, p));
+                    activePlayersMap.delete(nameKey);
+                    syncSortedPlayersAndBroadcast();
+                }
+            }
             else if (msg.type === 'ANSWER') {
                 if (roomState.status !== 'question') return;
-                const p = playersMap.get(msg.playerId);
+                const p = activePlayersMap.get(nameKey);
                 if (!p) return;
 
+                p.lastSeenAt = Date.now();
                 const qIdx = roomState.currentQuestionIndex;
                 if (msg.questionIndex !== qIdx || p.lastAnsweredIndex === qIdx) return;
 
                 const currentQ = roomState.questions[qIdx];
                 const durationSec = currentQ.timeLimit || 20;
                 const durationMs = durationSec * 1000;
-                const now = Date.now();
-                const elapsedMs = Math.min(durationMs, Math.max(50, now - roomState.questionStartTime));
+                const elapsedMs = Math.min(durationMs, Math.max(50, Date.now() - roomState.questionStartTime));
                 const choiceIndex = Number(msg.choiceIndex);
 
                 const isCorrect = (choiceIndex === currentQ.correctIndex);
@@ -1323,11 +1278,15 @@
                 p.lastPointsEarned = pointsEarned;
                 p.lastResponseTimeSec = Number((elapsedMs / 1000).toFixed(2));
 
+                // Perbarui arsip poin peserta ini
+                playerScoreArchive.set(nameKey, Object.assign({}, p));
+
                 syncSortedPlayersAndBroadcast();
 
-                const activePlayers = Array.from(playersMap.values()).filter(pl => pl.connected);
-                const answeredActive = activePlayers.filter(pl => pl.lastAnsweredIndex === qIdx);
-                if (activePlayers.length > 0 && answeredActive.length >= activePlayers.length) {
+                // Jika semua peserta aktif sudah menjawab, akhiri soal otomatis
+                const activeCount = activePlayersMap.size;
+                const answeredCount = Array.from(activePlayersMap.values()).filter(pl => pl.lastAnsweredIndex === qIdx).length;
+                if (activeCount > 0 && answeredCount >= activeCount) {
                     setTimeout(() => {
                         if (roomState.status === 'question' && roomState.currentQuestionIndex === qIdx) {
                             hostForceEndQuestion();
@@ -1337,21 +1296,25 @@
             }
         }
 
-        function hostKickPlayer(pId) {
+        function hostKickPlayer(nameKey) {
             if (role !== 'host') return;
-            const conn = playerConnections.get(pId);
-            if (conn && conn.open) {
-                conn.send({ type: 'KICKED', message: 'Kamu dikeluarkan dari room oleh Host.' });
-                setTimeout(() => conn.close(), 200);
-            }
-            playerConnections.delete(pId);
-            playersMap.delete(pId);
+            const p = activePlayersMap.get(nameKey);
+            if (!p) return;
+
+            broadcastToAllPlayers({
+                type: 'KICKED',
+                targetPlayerId: p.id,
+                message: 'Kamu dikeluarkan dari room oleh Host.'
+            });
+            // Simpan poin di arsip & hapus dari daftar aktif
+            playerScoreArchive.set(nameKey, Object.assign({}, p));
+            activePlayersMap.delete(nameKey);
             syncSortedPlayersAndBroadcast();
-            showToast("Peserta dikeluarkan dari room.", "info");
+            showToast(`${p.name} dikeluarkan dari room.`, "info");
         }
 
         function getSortedPlayersArray() {
-            const list = Array.from(playersMap.values());
+            const list = Array.from(activePlayersMap.values());
             list.sort((a, b) => {
                 if (b.score !== a.score) return b.score - a.score;
                 if (a.totalResponseTimeMs !== b.totalResponseTimeMs) return a.totalResponseTimeMs - b.totalResponseTimeMs;
@@ -1377,22 +1340,14 @@
         }
 
         function broadcastToAllPlayers(payload) {
+            if (!roomPin) return;
             const enrichedPayload = Object.assign({}, payload, {
                 senderRole: 'host',
                 pin: roomPin,
                 ts: Date.now()
             });
 
-            if (mqttClient && mqttClient.isConnected() && mqttTopicBase) {
-                sendMqttMessage(`${mqttTopicBase}/to-players`, enrichedPayload, false);
-            }
-
-            playerConnections.forEach((conn) => {
-                if (conn && conn.open) {
-                    try { conn.send(enrichedPayload); } catch (e) {}
-                }
-            });
-
+            publishMqtt(`${APP_NAMESPACE}/room/${roomPin}/to-players`, enrichedPayload, false);
             if (localChannel) {
                 try { localChannel.postMessage(enrichedPayload); } catch (e) {}
             }
@@ -1409,366 +1364,159 @@
         }
 
         // =====================================================================
-        // 4. MODE PESERTA: BERGABUNG & FAILOVER OTOMATIS SAAT KUIS BERJALAN
+        // 5. MODE PESERTA: GABUNG LANGSUNG TANPA PIN & HEARTBEAT AKTIF
         // =====================================================================
         document.getElementById('form-join-room').addEventListener('submit', (e) => {
             e.preventDefault();
-            const pinInput = document.getElementById('input-room-pin').value.trim();
             const nameInput = document.getElementById('input-player-name').value.trim();
-
-            if (pinInput.length !== 6 || isNaN(pinInput)) {
-                showToast("PIN Room harus terdiri dari 6 digit angka.", "error");
-                return;
-            }
             if (!nameInput) {
-                showToast("Masukkan nama panggilanmu terlebih dahulu.", "error");
+                showToast("Masukkan namamu terlebih dahulu.", "error");
                 return;
             }
 
-            startPlayerSession(pinInput, nameInput);
+            if (!discoveredActiveRoom || !discoveredActiveRoom.active || !discoveredActiveRoom.pin) {
+                // Coba panggil host di jaringan lokal / MQTT terlebih dahulu
+                const probe = { type: 'WHO_IS_HOST', ts: Date.now() };
+                publishMqtt(`${APP_NAMESPACE}/probe`, probe, false);
+                if (localChannel) {
+                    try { localChannel.postMessage(probe); } catch (err) {}
+                }
+                showToast("Belum ada room yang dibuka Host. Minta Host menekan 'Buka Room Kuis Sekarang'.", "warning");
+                return;
+            }
+
+            startPlayerSession(discoveredActiveRoom.pin, nameInput);
         });
 
-        function startPlayerSession(pin, name) {
+        function startPlayerSession(targetPin, name) {
             const btn = document.getElementById('btn-join-submit');
             btn.disabled = true;
-            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Menghubungkan ke Room...</span>`;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Masuk ke Room...</span>`;
 
-            cleanupConnections();
+            stopRoleIntervals();
             role = 'player';
-            roomPin = pin;
+            roomPin = targetPin;
             playerName = name;
             playerId = 'p-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now().toString(36);
-            playerLastSeenHostAt = Date.now();
 
-            if ('BroadcastChannel' in window) {
-                localChannel = new BroadcastChannel(`${ROOM_PREFIX}${roomPin}`);
-                localChannel.onmessage = (event) => handlePlayerIncomingMessage(event.data, btn);
-                localChannel.postMessage({
-                    type: 'JOIN',
-                    senderRole: 'player',
-                    playerId,
+            sessionStorage.setItem('kuiscepat_player_name', playerName);
+
+            // Pasang ulang koneksi dengan Last Will (LWT) spesifik peserta ini
+            if (mqttClient && mqttClient.isConnected()) {
+                subscribeActiveTopics();
+            } else {
+                connectPersistentServer(false);
+            }
+
+            const joinPayload = {
+                type: 'JOIN',
+                playerId: playerId,
+                name: playerName
+            };
+            sendToHost(joinPayload);
+
+            // Kirim PING setiap 2 detik agar Host tahu peserta masih aktif di dalam room
+            playerPingInterval = setInterval(() => {
+                if (role === 'player' && roomPin && playerName) {
+                    sendToHost({
+                        type: 'PING',
+                        playerId: playerId,
+                        name: playerName
+                    });
+                }
+            }, 2000);
+
+            // Fallback reset tombol jika Host tidak merespons dalam 5 detik
+            setTimeout(() => {
+                if (role === 'player' && btn.disabled) {
+                    btn.disabled = false;
+                    btn.innerHTML = `<span>Langsung Gabung ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
+                }
+            }, 5000);
+        }
+
+        function playerLeaveRoom() {
+            if (role === 'player' && roomPin && playerName) {
+                sendToHost({
+                    type: 'LEAVE',
+                    playerId: playerId,
                     name: playerName
                 });
             }
-
-            // Watchdog: jika saat kuis aktif tidak ada kabar dari Host > 9 detik, otomatis rotasi jalur
-            playerWatchdogInterval = setInterval(() => {
-                if (role !== 'player' || !roomPin || roomState.status === 'finished' || isFailoverInProgress) return;
-                if (activeTransport && activeTransport !== 'local' && (Date.now() - playerLastSeenHostAt > 9500)) {
-                    triggerPlayerFailover(activeTransport, false);
-                }
-            }, 3000);
-
-            connectPlayerOnBestTransport(getPlayerTransportCandidates(), btn, false).then((ok) => {
-                if (!ok && role === 'player') {
-                    btn.disabled = false;
-                    btn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
-                    updateConnectionBadge('Gagal Terhubung', 'error');
-                    showToast(`Tidak dapat terhubung ke Room PIN ${roomPin}. Periksa PIN atau cek menu 'Jalur Koneksi'.`, "error");
-                    return;
-                }
-
-                // Tunggu konfirmasi JOIN_ACK pertama
-                setTimeout(() => {
-                    if (role === 'player' && roomState.status === 'lobby' && playersList.length === 0 && !isFailoverInProgress) {
-                        btn.disabled = false;
-                        btn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
-                        showToast(`Room PIN ${roomPin} tidak merespons atau Host belum membuat room.`, "error");
-                    }
-                }, 6500);
-            });
-        }
-
-        async function connectPlayerOnBestTransport(candidates, joinBtn, isFailover = false) {
-            const onPlayerMessage = (data) => {
-                if (!data || !data.type) return;
-                if (
-                    data.senderRole === 'host' ||
-                    data.type === 'JOIN_ACK' ||
-                    data.type === 'STATE_UPDATE' ||
-                    data.type === 'HEARTBEAT' ||
-                    data.type === 'KICKED' ||
-                    data.type === 'ERROR'
-                ) {
-                    playerLastSeenHostAt = Date.now();
-                    handlePlayerIncomingMessage(data, joinBtn);
-                }
-            };
-
-            if (localChannel) {
-                localChannel.onmessage = (event) => onPlayerMessage(event.data);
-            }
-
-            for (const mode of candidates) {
-                if (role !== 'player') return false;
-                if (isFailover) {
-                    updateConnectionBadge(`Pindah ke ${getTransportLabel(mode)}...`, 'connecting');
-                }
-
-                if (mode === 'local') {
-                    if (localChannel) {
-                        activeTransport = 'local';
-                        playerLastSeenHostAt = Date.now();
-                        localChannel.postMessage({
-                            type: 'JOIN',
-                            senderRole: 'player',
-                            playerId,
-                            name: playerName
-                        });
-                        if (roomState.status === 'lobby') {
-                            updateConnectionBadge(`Terhubung (Tab Lokal) • PIN ${roomPin}`, 'local');
-                        }
-                        return true;
-                    }
-                } else if (mode === 'mqtt-emqx' || mode === 'mqtt-hivemq') {
-                    const ok = await connectPlayerMqtt(MQTT_BROKERS[mode], onPlayerMessage);
-                    if (ok) {
-                        activeTransport = mode;
-                        return true;
-                    }
-                    failedTransports.add(mode);
-                } else if (mode === 'webrtc') {
-                    const ok = await connectPlayerWebRtc(onPlayerMessage);
-                    if (ok) {
-                        activeTransport = 'webrtc';
-                        return true;
-                    }
-                    failedTransports.add(mode);
-                }
-            }
-            return false;
-        }
-
-        async function triggerPlayerFailover(failedMode, manualSwitch = false) {
-            if (role !== 'player' || !roomPin || !playerName || roomState.status === 'finished' || isFailoverInProgress) return;
-            isFailoverInProgress = true;
-            playerLastSeenHostAt = Date.now();
-
-            updateConnectionBadge('Koneksi terputus, pindah jalur otomatis...', 'connecting');
-            if (!manualSwitch) {
-                showToast("Koneksi terputus. Otomatis berpindah jalur tanpa keluar dari kuis...", "warning");
-            }
-
-            cleanupTransportSockets(true);
-            const ordered = getOrderedCandidates(getPlayerTransportCandidates(), manualSwitch ? null : failedMode);
-            const ok = await connectPlayerOnBestTransport(ordered, document.getElementById('btn-join-submit'), true);
-            isFailoverInProgress = false;
-
-            if (ok) {
-                showToast(`Tersambung kembali lewat ${getTransportLabel(activeTransport)}!`, "success");
-            } else {
-                updateConnectionBadge('Mencoba ulang pindah jalur...', 'connecting');
-                reconnectTimeout = setTimeout(() => {
-                    failedTransports.clear();
-                    triggerPlayerFailover(null, false);
-                }, 2500);
-            }
-        }
-
-        function getPlayerTransportCandidates() {
-            if (preferredTransport === 'mqtt-emqx') return ['mqtt-emqx', 'mqtt-hivemq', 'webrtc', 'local'];
-            if (preferredTransport === 'mqtt-hivemq') return ['mqtt-hivemq', 'mqtt-emqx', 'webrtc', 'local'];
-            if (preferredTransport === 'webrtc') return ['webrtc', 'mqtt-emqx', 'mqtt-hivemq', 'local'];
-            if (preferredTransport === 'local') return ['local'];
-            return ['mqtt-emqx', 'mqtt-hivemq', 'webrtc', 'local'];
-        }
-
-        function connectPlayerMqtt(brokerCfg, onMessageCb) {
-            return new Promise((resolve) => {
-                if (typeof Paho === 'undefined' || !Paho.MQTT) {
-                    resolve(false);
-                    return;
-                }
-                mqttTopicBase = `${ROOM_PREFIX}${roomPin}`;
-                mqttClientId = `kuiscepat-player-${roomPin}-${Math.random().toString(36).substring(2, 8)}`;
-                const client = new Paho.MQTT.Client(brokerCfg.host, Number(brokerCfg.port), brokerCfg.path, mqttClientId);
-
-                let settled = false;
-                const finish = (ok) => {
-                    if (settled) return;
-                    settled = true;
-                    clearTimeout(timeoutId);
-                    if (!ok) {
-                        try {
-                            if (client.isConnected()) client.disconnect();
-                        } catch (e) {}
-                        if (mqttClient === client) mqttClient = null;
-                    }
-                    resolve(ok);
-                };
-
-                const timeoutId = setTimeout(() => finish(false), 5500);
-
-                client.onConnectionLost = (resp) => {
-                    if (!settled) {
-                        finish(false);
-                        return;
-                    }
-                    if (role === 'player' && resp.errorCode !== 0 && roomState.status !== 'finished') {
-                        triggerPlayerFailover(brokerCfg.id, false);
-                    }
-                };
-
-                client.onMessageArrived = (message) => {
-                    try {
-                        const data = JSON.parse(message.payloadString);
-                        onMessageCb(data);
-                    } catch (e) {}
-                };
-
-                try {
-                    client.connect({
-                        useSSL: brokerCfg.useSSL,
-                        timeout: 4,
-                        onSuccess: () => {
-                            mqttClient = client;
-                            client.subscribe(`${mqttTopicBase}/to-players`, { qos: 1 });
-                            updateConnectionBadge(`Terhubung (${brokerCfg.label}) • PIN ${roomPin}`, 'online');
-                            sendMqttMessage(`${mqttTopicBase}/to-host`, {
-                                type: 'JOIN',
-                                senderRole: 'player',
-                                playerId: playerId,
-                                name: playerName
-                            }, false);
-                            finish(true);
-                        },
-                        onFailure: () => finish(false)
-                    });
-                } catch (e) {
-                    finish(false);
-                }
-            });
-        }
-
-        function connectPlayerWebRtc(onMessageCb) {
-            return new Promise((resolve) => {
-                if (typeof Peer === 'undefined') {
-                    resolve(false);
-                    return;
-                }
-                const targetHostPeerId = `${ROOM_PREFIX}${roomPin}`;
-                let settled = false;
-                const finish = (ok) => {
-                    if (settled) return;
-                    settled = true;
-                    clearTimeout(timeoutId);
-                    resolve(ok);
-                };
-
-                const timeoutId = setTimeout(() => finish(false), 6500);
-
-                try {
-                    if (peer) {
-                        try { peer.destroy(); } catch (e) {}
-                    }
-                    peer = new Peer(PEER_CONFIG);
-
-                    peer.on('open', () => {
-                        hostConnection = peer.connect(targetHostPeerId, { reliable: true });
-
-                        hostConnection.on('open', () => {
-                            updateConnectionBadge(`Terhubung (WebRTC) • PIN ${roomPin}`, 'online');
-                            hostConnection.send({
-                                type: 'JOIN',
-                                senderRole: 'player',
-                                playerId: playerId,
-                                name: playerName
-                            });
-                            finish(true);
-                        });
-
-                        hostConnection.on('data', (data) => {
-                            onMessageCb(data);
-                        });
-
-                        hostConnection.on('close', () => {
-                            if (settled && role === 'player' && roomState.status !== 'finished') {
-                                triggerPlayerFailover('webrtc', false);
-                            }
-                        });
-
-                        hostConnection.on('error', () => {
-                            if (!settled) {
-                                finish(false);
-                            } else if (role === 'player' && roomState.status !== 'finished') {
-                                triggerPlayerFailover('webrtc', false);
-                            }
-                        });
-                    });
-
-                    peer.on('error', (err) => {
-                        if (!settled) {
-                            if (err.type === 'peer-unavailable') {
-                                showToast(`Room PIN ${roomPin} tidak ditemukan pada jalur WebRTC.`, "error");
-                            }
-                            finish(false);
-                        } else if (role === 'player' && roomState.status !== 'finished') {
-                            triggerPlayerFailover('webrtc', false);
-                        }
-                    });
-                } catch (e) {
-                    finish(false);
-                }
-            });
+            stopRoleIntervals();
+            role = null;
+            roomPin = null;
+            playerId = null;
+            playersList = [];
+            switchView('view-landing');
+            showToast("Kamu keluar dari room. Poinmu tetap tersimpan jika masuk lagi dengan nama yang sama.", "info");
         }
 
         function sendToHost(payload) {
+            if (!roomPin) return;
             const enrichedPayload = Object.assign({}, payload, {
                 senderRole: 'player',
                 pin: roomPin,
                 ts: Date.now()
             });
 
-            let sent = false;
-            if (mqttClient && mqttClient.isConnected() && mqttTopicBase) {
-                if (sendMqttMessage(`${mqttTopicBase}/to-host`, enrichedPayload, false)) sent = true;
-            }
-            if (hostConnection && hostConnection.open) {
-                try {
-                    hostConnection.send(enrichedPayload);
-                    sent = true;
-                } catch (e) {}
-            }
+            publishMqtt(`${APP_NAMESPACE}/room/${roomPin}/to-host`, enrichedPayload, false);
             if (localChannel) {
-                try {
-                    localChannel.postMessage(enrichedPayload);
-                    sent = true;
-                } catch (e) {}
-            }
-
-            if (!sent && role === 'player' && roomState.status !== 'finished') {
-                triggerPlayerFailover(activeTransport, false);
+                try { localChannel.postMessage(enrichedPayload); } catch (e) {}
             }
         }
 
-        function handlePlayerIncomingMessage(msg, joinBtn) {
-            if (!msg || !msg.type) return;
+        function handlePlayerIncomingMessage(msg) {
+            const btn = document.getElementById('btn-join-submit');
 
-            if (msg.type === 'ERROR') {
-                if (joinBtn) {
-                    joinBtn.disabled = false;
-                    joinBtn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
+            if (msg.type === 'JOIN_REJECTED' && msg.targetPlayerId === playerId) {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = `<span>Langsung Gabung ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
                 }
-                showToast(msg.message || "Gagal masuk room.", "error");
+                showToast(msg.message || "Gagal masuk ke room.", "error");
                 return;
             }
 
-            if (msg.type === 'KICKED') {
+            if (msg.type === 'KICKED' && msg.targetPlayerId === playerId) {
                 showToast(msg.message || "Kamu dikeluarkan dari room.", "error");
                 confirmBackToHome();
                 return;
             }
 
-            if (msg.type === 'JOIN_ACK') {
-                if (joinBtn) {
-                    joinBtn.disabled = false;
-                    joinBtn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
-                }
-                document.getElementById('player-lobby-pin').textContent = roomPin;
-                document.getElementById('player-lobby-name').textContent = playerName;
+            if (msg.type === 'ROOM_CLOSED') {
+                showToast("Host telah menutup room kuis.", "info");
+                stopRoleIntervals();
+                role = null;
+                roomPin = null;
+                discoveredActiveRoom = null;
+                updateLiveRoomIndicator();
+                switchView('view-landing');
+                return;
             }
 
-            if (msg.type === 'JOIN_ACK' || msg.type === 'STATE_UPDATE' || msg.type === 'HEARTBEAT') {
+            if (msg.type === 'JOIN_ACK' && msg.targetPlayerId === playerId) {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = `<span>Langsung Gabung ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
+                }
+                document.getElementById('player-lobby-name').textContent = playerName;
+
+                const restoredBadge = document.getElementById('player-restored-score-badge');
+                if (msg.restored && msg.restoredScore > 0) {
+                    restoredBadge.classList.remove('hidden');
+                    restoredBadge.textContent = `Selamat datang kembali! Poin dipulihkan: ${Number(msg.restoredScore).toLocaleString('id-ID')} pts`;
+                    showToast(`Poin lamamu (${Number(msg.restoredScore).toLocaleString('id-ID')} pts) berhasil dipulihkan!`, "success");
+                } else {
+                    restoredBadge.classList.add('hidden');
+                }
+            }
+
+            if (
+                (msg.type === 'JOIN_ACK' && msg.targetPlayerId === playerId) ||
+                msg.type === 'STATE_UPDATE' ||
+                msg.type === 'HEARTBEAT'
+            ) {
                 const prevStatus = roomState.status;
                 const prevIndex = roomState.currentQuestionIndex;
                 const incomingState = msg.roomState;
@@ -1787,7 +1535,7 @@
                     }
                 }
 
-                if (Array.isArray(msg.players) && msg.players.length > 0) {
+                if (Array.isArray(msg.players)) {
                     playersList = msg.players;
                 }
                 updatePlayersUI();
@@ -1796,7 +1544,7 @@
         }
 
         // =====================================================================
-        // 5. SINKRONISASI UI & KONTROL ALUR PERMAINAN
+        // 6. SINKRONISASI UI & KONTROL ALUR PERMAINAN
         // =====================================================================
         function updatePlayersUI() {
             document.getElementById('lobby-player-count').textContent = playersList.length;
@@ -1807,7 +1555,7 @@
                 grid.innerHTML = `
                     <div class="col-span-full py-10 text-center text-slate-400">
                         <i class="fa-solid fa-user-clock text-3xl mb-2 block"></i>
-                        <p class="text-sm font-medium">Belum ada peserta yang masuk. Bagikan PIN <strong>${roomPin}</strong> sekarang!</p>
+                        <p class="text-sm font-medium">Menunggu peserta bergabung dari halaman depan...</p>
                     </div>`;
             } else {
                 grid.innerHTML = playersList.map((p, idx) => `
@@ -1816,10 +1564,13 @@
                             <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                                 ${idx + 1}
                             </div>
-                            <span class="font-bold text-slate-800 text-sm truncate">${escapeHtml(p.name)}</span>
+                            <div class="min-w-0">
+                                <div class="font-bold text-slate-800 text-sm truncate">${escapeHtml(p.name)}</div>
+                                ${p.score > 0 ? `<div class="text-[10px] font-bold text-indigo-600">${p.score.toLocaleString('id-ID')} pts</div>` : ''}
+                            </div>
                         </div>
                         ${role === 'host' ? `
-                            <button onclick="hostKickPlayer('${p.id}')" title="Keluarkan peserta" class="text-slate-400 hover:text-rose-600 p-1 transition shrink-0">
+                            <button onclick="hostKickPlayer('${p.nameKey}')" title="Keluarkan peserta" class="text-slate-400 hover:text-rose-600 p-1 transition shrink-0">
                                 <i class="fa-solid fa-xmark text-xs"></i>
                             </button>
                         ` : ''}
@@ -1845,7 +1596,7 @@
                         badge.textContent = `${counts[i]} pilih`;
                     }
                 } else if (role === 'player') {
-                    const me = playersList.find(p => p.id === playerId);
+                    const me = playersList.find(p => normalizeNameKey(p.name) === normalizeNameKey(playerName));
                     document.getElementById('quiz-right-stat-label').textContent = 'Skor Kamu';
                     document.getElementById('quiz-right-stat-value').textContent = me ? `${me.score.toLocaleString('id-ID')} pts` : '0 pts';
                 }
@@ -1864,8 +1615,7 @@
                 if (prevStatus !== 'question' || prevIndex !== roomState.currentQuestionIndex) {
                     setupQuestionScreen();
                 } else {
-                    // Sinkronkan kembali tombol jika sudah menjawab sebelum failover
-                    const me = playersList.find(p => p.id === playerId);
+                    const me = playersList.find(p => normalizeNameKey(p.name) === normalizeNameKey(playerName));
                     if (role === 'player' && me && me.lastAnsweredIndex === roomState.currentQuestionIndex) {
                         document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
                         document.getElementById('player-answer-feedback').classList.remove('hidden');
@@ -1884,7 +1634,7 @@
         function hostStartQuiz() {
             if (role !== 'host') return;
             if (playersList.length === 0) {
-                showToast("Minimal harus ada 1 peserta yang bergabung untuk memulai!", "warning");
+                showToast("Minimal harus ada 1 peserta aktif di room untuk memulai!", "warning");
                 return;
             }
             startQuestionByIndex(0);
@@ -1903,6 +1653,7 @@
         function hostShowFinalPodium() {
             if (role !== 'host') return;
             roomState.status = 'finished';
+            publishRoomDiscovery(false);
             syncSortedPlayersAndBroadcast();
             switchView('view-leaderboard');
             renderLeaderboard();
@@ -1925,6 +1676,7 @@
 
             const isLast = roomState.currentQuestionIndex >= roomState.questions.length - 1;
             roomState.status = isLast ? 'finished' : 'leaderboard';
+            if (isLast) publishRoomDiscovery(false);
 
             syncSortedPlayersAndBroadcast();
             switchView('view-leaderboard');
@@ -1954,7 +1706,7 @@
                     document.getElementById(`opt-count-${i}`).classList.remove('hidden');
                     document.getElementById(`opt-count-${i}`).textContent = '0 pilih';
                 } else {
-                    const me = playersList.find(p => p.id === playerId);
+                    const me = playersList.find(p => normalizeNameKey(p.name) === normalizeNameKey(playerName));
                     const alreadyAnswered = me && me.lastAnsweredIndex === qIdx;
                     btn.disabled = alreadyAnswered;
                     document.getElementById(`opt-count-${i}`).classList.add('hidden');
@@ -1969,7 +1721,7 @@
                 hostControls.classList.remove('hidden');
             } else {
                 hostControls.classList.add('hidden');
-                const me = playersList.find(p => p.id === playerId);
+                const me = playersList.find(p => normalizeNameKey(p.name) === normalizeNameKey(playerName));
                 if (me && me.lastAnsweredIndex === qIdx) {
                     feedbackBox.classList.remove('hidden');
                 } else {
@@ -2020,7 +1772,7 @@
         }
 
         // =====================================================================
-        // 6. PENGIRIMAN JAWABAN OLEH PESERTA
+        // 7. PENGIRIMAN JAWABAN OLEH PESERTA
         // =====================================================================
         function submitPlayerAnswer(choiceIndex) {
             if (role !== 'player' || roomState.status !== 'question') return;
@@ -2041,18 +1793,17 @@
             document.getElementById('feedback-title').textContent = `Jawaban ${['A', 'B', 'C', 'D'][choiceIndex]} Terkunci! (${elapsedSec.toFixed(2)} detik)`;
             document.getElementById('feedback-subtitle').textContent = 'Menunggu peserta lain atau waktu 20 detik selesai...';
 
-            const payload = {
+            sendToHost({
                 type: 'ANSWER',
                 playerId: playerId,
+                name: playerName,
                 questionIndex: qIdx,
                 choiceIndex: choiceIndex
-            };
-
-            sendToHost(payload);
+            });
         }
 
         // =====================================================================
-        // 7. RENDER PODIUM JUARA 1, 2, 3 & TABEL PERINGKAT LENGKAP
+        // 8. RENDER PODIUM JUARA 1, 2, 3 & TABEL PERINGKAT LENGKAP
         // =====================================================================
         function renderLeaderboard() {
             const isFinished = (roomState.status === 'finished');
@@ -2072,7 +1823,7 @@
 
             const playerBanner = document.getElementById('player-round-result-banner');
             if (role === 'player') {
-                const myRankIndex = playersList.findIndex(p => p.id === playerId);
+                const myRankIndex = playersList.findIndex(p => normalizeNameKey(p.name) === normalizeNameKey(playerName));
                 const me = myRankIndex >= 0 ? playersList[myRankIndex] : null;
                 if (me) {
                     playerBanner.classList.remove('hidden', 'bg-emerald-600', 'bg-rose-600', 'bg-slate-700');
@@ -2114,7 +1865,7 @@
             const listContainer = document.getElementById('leaderboard-list');
             listContainer.innerHTML = playersList.map((p, index) => {
                 const rank = index + 1;
-                const isMe = (role === 'player' && p.id === playerId);
+                const isMe = (role === 'player' && normalizeNameKey(p.name) === normalizeNameKey(playerName));
                 const avgTimeSec = p.answeredCount > 0 ? ((p.totalResponseTimeMs / p.answeredCount) / 1000).toFixed(2) : '-';
 
                 let statusBadge = `<span class="text-xs bg-slate-100 text-slate-500 px-2.5 py-0.5 rounded-lg font-medium">Tidak menjawab</span>`;
@@ -2184,7 +1935,7 @@
         }
 
         // =====================================================================
-        // 8. EDITOR SOAL CEPAT + EKSPOR / IMPOR JSON (KHUSUS HOST)
+        // 9. EDITOR SOAL CEPAT + EKSPOR / IMPOR JSON (KHUSUS HOST)
         // =====================================================================
         let tempEditedQuestions = [];
 
@@ -2340,7 +2091,6 @@
             closeQuestionEditorModal();
         }
 
-        // Helper Sanitasi HTML
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';
             return String(str)
