@@ -74,6 +74,8 @@
             <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-400 to-orange-500 flex items-center justify-center shadow-lg text-slate-900 font-extrabold text-xl">
                 <i class="fa-solid fa-bolt"></i>
             </div>
+            <span class="font-display font-extrabold text-lg tracking-tight">KuisCepat!</span>
+        </div>
         <div id="header-status" class="flex items-center gap-2 sm:gap-3 text-sm">
             <span id="connection-badge" class="flex items-center gap-1.5 bg-white/15 px-3 py-1.5 rounded-full text-xs font-medium">
                 <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Memeriksa Koneksi...
@@ -446,7 +448,7 @@
             <div class="p-6 border-b border-slate-100 flex items-center justify-between">
                 <div>
                     <h3 class="text-xl font-extrabold text-slate-900">Jalur Koneksi Multiplayer</h3>
-                    <p class="text-xs text-slate-500">Tanpa Google / Firebase. Otomatis memilih jalur WebSocket MQTT atau WebRTC yang terbuka di jaringan Anda.</p>
+                    <p class="text-xs text-slate-500">Tanpa Google / Firebase. Otomatis berpindah jalur jika jalur aktif terputus.</p>
                 </div>
                 <button onclick="closeNetworkSettingsModal()" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
                     <i class="fa-solid fa-xmark text-lg"></i>
@@ -543,7 +545,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- LOGIKA MULTIPLAYER MULTI-JALUR (MQTT WSS + WEBRTC + BROADCASTCHANNEL) -->
+    <!-- LOGIKA MULTIPLAYER MULTI-JALUR DENGAN FAILOVER OTOMATIS              -->
     <!-- ===================================================================== -->
     <script>
         // 1. KONFIGURASI & STATE GLOBAL (TANPA GOOGLE)
@@ -571,6 +573,8 @@
 
         let preferredTransport = localStorage.getItem('kuiscepat_transport_mode') || 'auto';
         let activeTransport = null; // 'mqtt-emqx' | 'mqtt-hivemq' | 'webrtc' | 'local'
+        let failedTransports = new Set();
+        let isFailoverInProgress = false;
 
         let mqttClient = null;
         let mqttTopicBase = null;
@@ -582,6 +586,7 @@
         let localChannel = null;
         let reconnectTimeout = null;
         let hostHeartbeatInterval = null;
+        let playerWatchdogInterval = null;
         let playerLastSeenHostAt = 0;
 
         let role = null; // 'host' | 'player'
@@ -593,6 +598,7 @@
         let roomState = {
             status: 'lobby', // 'lobby' | 'question' | 'leaderboard' | 'finished'
             currentQuestionIndex: 0,
+            totalQuestions: 5,
             questionStartTime: null,
             questions: []
         };
@@ -705,6 +711,7 @@
 
         function onTransportModeChange(newMode) {
             preferredTransport = newMode;
+            failedTransports.clear();
             try { localStorage.setItem('kuiscepat_transport_mode', newMode); } catch (e) {}
             const labels = {
                 'auto': 'Otomatis Multi-Jalur',
@@ -716,6 +723,10 @@
             showToast(`Jalur koneksi diatur ke: ${labels[newMode] || newMode}`, 'info');
             if (!role) {
                 checkNetworkAndPeerSupport();
+            } else if (role === 'player' && roomPin && playerName) {
+                triggerPlayerFailover(activeTransport, true);
+            } else if (role === 'host' && roomPin) {
+                triggerHostFailover(activeTransport, true);
             }
         }
 
@@ -850,21 +861,26 @@
             document.getElementById(viewId).classList.remove('hidden');
         }
 
-        function cleanupConnections() {
-            if (timerInterval) clearInterval(timerInterval);
-            if (reconnectTimeout) clearTimeout(reconnectTimeout);
-            if (hostHeartbeatInterval) {
-                clearInterval(hostHeartbeatInterval);
-                hostHeartbeatInterval = null;
+        // Membersihkan socket transport tanpa menghapus status kuis/room saat failover
+        function cleanupTransportSockets(keepLocalChannel = true) {
+            if (reconnectTimeout) {
+                clearTimeout(reconnectTimeout);
+                reconnectTimeout = null;
             }
             if (mqttClient) {
                 try {
+                    mqttClient.onConnectionLost = null;
+                    mqttClient.onMessageArrived = null;
                     if (mqttClient.isConnected()) mqttClient.disconnect();
                 } catch (e) {}
                 mqttClient = null;
             }
             if (hostConnection) {
-                try { hostConnection.close(); } catch (e) {}
+                try {
+                    hostConnection.on('close', null);
+                    hostConnection.on('error', null);
+                    hostConnection.close();
+                } catch (e) {}
                 hostConnection = null;
             }
             playerConnections.forEach(conn => {
@@ -872,14 +888,31 @@
             });
             playerConnections.clear();
             if (peer) {
-                try { peer.destroy(); } catch (e) {}
+                try {
+                    peer.destroy();
+                } catch (e) {}
                 peer = null;
             }
-            if (localChannel) {
+            if (!keepLocalChannel && localChannel) {
                 try { localChannel.close(); } catch (e) {}
                 localChannel = null;
             }
+        }
+
+        function cleanupConnections() {
+            if (timerInterval) clearInterval(timerInterval);
+            if (hostHeartbeatInterval) {
+                clearInterval(hostHeartbeatInterval);
+                hostHeartbeatInterval = null;
+            }
+            if (playerWatchdogInterval) {
+                clearInterval(playerWatchdogInterval);
+                playerWatchdogInterval = null;
+            }
+            cleanupTransportSockets(false);
             activeTransport = null;
+            failedTransports.clear();
+            isFailoverInProgress = false;
         }
 
         function confirmBackToHome() {
@@ -893,8 +926,33 @@
             switchView('view-landing');
         }
 
+        // Susun urutan kandidat jalur dengan memprioritaskan jalur yang belum gagal
+        function getOrderedCandidates(baseCandidates, excludeCurrent = null) {
+            if (excludeCurrent) {
+                failedTransports.add(excludeCurrent);
+            }
+            // Jika semua kandidat sudah masuk daftar gagal, reset agar bisa dicoba ulang memutar
+            if (baseCandidates.every(c => failedTransports.has(c))) {
+                failedTransports.clear();
+                if (excludeCurrent && baseCandidates.length > 1) {
+                    failedTransports.add(excludeCurrent);
+                }
+            }
+            const healthy = baseCandidates.filter(c => !failedTransports.has(c));
+            const fallback = baseCandidates.filter(c => failedTransports.has(c));
+            return [...healthy, ...fallback];
+        }
+
+        function getTransportLabel(mode) {
+            if (mode === 'mqtt-emqx') return MQTT_BROKERS['mqtt-emqx'].label;
+            if (mode === 'mqtt-hivemq') return MQTT_BROKERS['mqtt-hivemq'].label;
+            if (mode === 'webrtc') return 'WebRTC';
+            if (mode === 'local') return 'Tab Lokal';
+            return 'Multi-Jalur';
+        }
+
         // =====================================================================
-        // 3. MODE HOST: MEMBUAT ROOM MULTI-JALUR (MQTT WSS + WEBRTC + LOCAL)
+        // 3. MODE HOST: MEMBUAT ROOM MULTI-JALUR + FAILOVER OTOMATIS
         // =====================================================================
         document.getElementById('btn-create-room').addEventListener('click', async () => {
             const btn = document.getElementById('btn-create-room');
@@ -912,11 +970,11 @@
             roomState = {
                 status: 'lobby',
                 currentQuestionIndex: 0,
+                totalQuestions: hostQuestions.length,
                 questionStartTime: null,
                 questions: JSON.parse(JSON.stringify(hostQuestions))
             };
 
-            // Setup BroadcastChannel untuk pengujian multi-tab pada 1 perangkat
             if ('BroadcastChannel' in window) {
                 localChannel = new BroadcastChannel(`${ROOM_PREFIX}${roomPin}`);
                 localChannel.onmessage = (event) => {
@@ -924,38 +982,9 @@
                 };
             }
 
-            const candidates = getHostTransportCandidates();
-            let connected = false;
+            const connectedMode = await establishHostTransport(getHostTransportCandidates(), false);
 
-            for (const mode of candidates) {
-                if (role !== 'host') break;
-                if (mode === 'local') {
-                    if (localChannel) {
-                        activeTransport = 'local';
-                        updateConnectionBadge(`Host Aktif (Tab Lokal) • PIN ${roomPin}`, 'local');
-                        connected = true;
-                        break;
-                    }
-                } else if (mode === 'mqtt-emqx' || mode === 'mqtt-hivemq') {
-                    const ok = await connectHostMqtt(MQTT_BROKERS[mode]);
-                    if (ok) {
-                        activeTransport = mode;
-                        updateConnectionBadge(`Host Aktif (${MQTT_BROKERS[mode].label}) • PIN ${roomPin}`, 'online');
-                        connected = true;
-                        break;
-                    }
-                } else if (mode === 'webrtc') {
-                    const ok = await connectHostWebRtc();
-                    if (ok) {
-                        activeTransport = 'webrtc';
-                        updateConnectionBadge(`Host Aktif (WebRTC) • PIN ${roomPin}`, 'online');
-                        connected = true;
-                        break;
-                    }
-                }
-            }
-
-            if (!connected) {
+            if (!connectedMode) {
                 btn.disabled = false;
                 btn.innerHTML = `<i class="fa-solid fa-plus-circle"></i> <span>Buat Room Baru Sekarang</span>`;
                 updateConnectionBadge('Gagal Terhubung', 'error');
@@ -963,7 +992,6 @@
                 return;
             }
 
-            // Kirim heartbeat berkala agar peserta yang baru masuk/rejoin selalu mendapat state terbaru
             hostHeartbeatInterval = setInterval(() => {
                 if (role === 'host') {
                     broadcastToAllPlayers({
@@ -978,11 +1006,70 @@
         });
 
         function getHostTransportCandidates() {
-            if (preferredTransport === 'mqtt-emqx') return ['mqtt-emqx', 'local'];
-            if (preferredTransport === 'mqtt-hivemq') return ['mqtt-hivemq', 'local'];
-            if (preferredTransport === 'webrtc') return ['webrtc', 'local'];
+            if (preferredTransport === 'mqtt-emqx') return ['mqtt-emqx', 'mqtt-hivemq', 'webrtc', 'local'];
+            if (preferredTransport === 'mqtt-hivemq') return ['mqtt-hivemq', 'mqtt-emqx', 'webrtc', 'local'];
+            if (preferredTransport === 'webrtc') return ['webrtc', 'mqtt-emqx', 'mqtt-hivemq', 'local'];
             if (preferredTransport === 'local') return ['local'];
             return ['mqtt-emqx', 'mqtt-hivemq', 'webrtc', 'local'];
+        }
+
+        async function establishHostTransport(candidates, isFailover = false) {
+            for (const mode of candidates) {
+                if (role !== 'host') return null;
+                if (isFailover) {
+                    updateConnectionBadge(`Pindah ke ${getTransportLabel(mode)}...`, 'connecting');
+                }
+
+                if (mode === 'local') {
+                    if (localChannel) {
+                        activeTransport = 'local';
+                        updateConnectionBadge(`Host Aktif (Tab Lokal) • PIN ${roomPin}`, 'local');
+                        return 'local';
+                    }
+                } else if (mode === 'mqtt-emqx' || mode === 'mqtt-hivemq') {
+                    const ok = await connectHostMqtt(MQTT_BROKERS[mode]);
+                    if (ok) {
+                        activeTransport = mode;
+                        updateConnectionBadge(`Host Aktif (${MQTT_BROKERS[mode].label}) • PIN ${roomPin}`, 'online');
+                        return mode;
+                    }
+                    failedTransports.add(mode);
+                } else if (mode === 'webrtc') {
+                    const ok = await connectHostWebRtc();
+                    if (ok) {
+                        activeTransport = 'webrtc';
+                        updateConnectionBadge(`Host Aktif (WebRTC) • PIN ${roomPin}`, 'online');
+                        return 'webrtc';
+                    }
+                    failedTransports.add(mode);
+                }
+            }
+            return null;
+        }
+
+        async function triggerHostFailover(failedMode, manualSwitch = false) {
+            if (role !== 'host' || roomState.status === 'finished' || isFailoverInProgress) return;
+            isFailoverInProgress = true;
+            updateConnectionBadge('Koneksi Host terputus, pindah server...', 'connecting');
+            if (!manualSwitch) {
+                showToast("Koneksi jalur Host terputus. Otomatis pindah ke jalur lain tanpa menutup kuis...", "warning");
+            }
+
+            cleanupTransportSockets(true);
+            const ordered = getOrderedCandidates(getHostTransportCandidates(), manualSwitch ? null : failedMode);
+            const nextMode = await establishHostTransport(ordered, true);
+            isFailoverInProgress = false;
+
+            if (nextMode) {
+                syncSortedPlayersAndBroadcast();
+                showToast(`Host berhasil terhubung ke ${getTransportLabel(nextMode)}. Kuis berlanjut!`, "success");
+            } else {
+                updateConnectionBadge('Mencoba ulang jalur Host...', 'connecting');
+                reconnectTimeout = setTimeout(() => {
+                    failedTransports.clear();
+                    triggerHostFailover(null, false);
+                }, 3000);
+            }
         }
 
         function connectHostMqtt(brokerCfg) {
@@ -1016,8 +1103,8 @@
                         finish(false);
                         return;
                     }
-                    if (role === 'host' && resp.errorCode !== 0) {
-                        updateConnectionBadge('Koneksi MQTT Terputus...', 'connecting');
+                    if (role === 'host' && resp.errorCode !== 0 && roomState.status !== 'finished') {
+                        triggerHostFailover(brokerCfg.id, false);
                     }
                 };
 
@@ -1037,7 +1124,6 @@
                         onSuccess: () => {
                             mqttClient = client;
                             client.subscribe(`${mqttTopicBase}/to-host`, { qos: 1 });
-                            // Publikasikan status room aktif (retained) agar peserta mudah mendeteksi room
                             sendMqttMessage(`${mqttTopicBase}/room-status`, {
                                 type: 'ROOM_ALIVE',
                                 pin: roomPin,
@@ -1101,13 +1187,17 @@
                     });
 
                     peer.on('disconnected', () => {
-                        if (peer && !peer.destroyed) {
-                            try { peer.reconnect(); } catch (e) {}
+                        if (role === 'host' && roomState.status !== 'finished') {
+                            triggerHostFailover('webrtc', false);
                         }
                     });
 
                     peer.on('error', () => {
-                        finish(false);
+                        if (!settled) {
+                            finish(false);
+                        } else if (role === 'host' && roomState.status !== 'finished') {
+                            triggerHostFailover('webrtc', false);
+                        }
                     });
                 } catch (e) {
                     finish(false);
@@ -1155,7 +1245,6 @@
             if (!msg || !msg.type) return;
 
             if (msg.type === 'JOIN') {
-                // Cek kapasitas room
                 if (playersMap.size >= MAX_PLAYERS && !playersMap.has(msg.playerId)) {
                     if (conn && conn.open) conn.send({ type: 'ERROR', message: 'Room sudah penuh (Maksimal 50 peserta).' });
                     return;
@@ -1172,7 +1261,6 @@
                     playerConnections.set(pId, conn);
                 }
 
-                // Jika peserta reconnect dengan ID yang sama, pertahankan datanya
                 if (playersMap.has(pId)) {
                     const existing = playersMap.get(pId);
                     existing.name = cleanName;
@@ -1194,7 +1282,6 @@
                     });
                 }
 
-                // Kirim konfirmasi JOIN_ACK + state terkini ke peserta tersebut
                 const ackPayload = {
                     type: 'JOIN_ACK',
                     roomState: getSanitizedRoomStateForPlayer(),
@@ -1211,14 +1298,12 @@
                 if (!p) return;
 
                 const qIdx = roomState.currentQuestionIndex;
-                // Abaikan jika sudah menjawab soal ini atau indeks soal tidak cocok
                 if (msg.questionIndex !== qIdx || p.lastAnsweredIndex === qIdx) return;
 
                 const currentQ = roomState.questions[qIdx];
                 const durationSec = currentQ.timeLimit || 20;
                 const durationMs = durationSec * 1000;
                 const now = Date.now();
-                // Hitung selisih waktu berdasarkan jam Host agar adil & anti-curang
                 const elapsedMs = Math.min(durationMs, Math.max(50, now - roomState.questionStartTime));
                 const choiceIndex = Number(msg.choiceIndex);
 
@@ -1240,7 +1325,6 @@
 
                 syncSortedPlayersAndBroadcast();
 
-                // Cek apakah seluruh peserta yang aktif sudah menjawab
                 const activePlayers = Array.from(playersMap.values()).filter(pl => pl.connected);
                 const answeredActive = activePlayers.filter(pl => pl.lastAnsweredIndex === qIdx);
                 if (activePlayers.length > 0 && answeredActive.length >= activePlayers.length) {
@@ -1253,7 +1337,6 @@
             }
         }
 
-        // Kick peserta oleh Host di Lobi
         function hostKickPlayer(pId) {
             if (role !== 'host') return;
             const conn = playerConnections.get(pId);
@@ -1277,7 +1360,6 @@
             return list;
         }
 
-        // Kirim state soal tanpa membocorkan kunci jawaban saat soal masih berjalan
         function getSanitizedRoomStateForPlayer() {
             const revealAnswer = (roomState.status === 'leaderboard' || roomState.status === 'finished');
             return {
@@ -1327,7 +1409,7 @@
         }
 
         // =====================================================================
-        // 4. MODE PESERTA: BERGABUNG VIA MQTT WSS / WEBRTC / TAB LOKAL
+        // 4. MODE PESERTA: BERGABUNG & FAILOVER OTOMATIS SAAT KUIS BERJALAN
         // =====================================================================
         document.getElementById('form-join-room').addEventListener('submit', (e) => {
             e.preventDefault();
@@ -1343,50 +1425,24 @@
                 return;
             }
 
-            connectAsPlayer(pinInput, nameInput, false);
+            startPlayerSession(pinInput, nameInput);
         });
 
-        async function connectAsPlayer(pin, name, isReconnect = false) {
+        function startPlayerSession(pin, name) {
             const btn = document.getElementById('btn-join-submit');
-            let joinAccepted = false;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Menghubungkan ke Room...</span>`;
 
-            if (!isReconnect) {
-                btn.disabled = true;
-                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Menghubungkan ke Room...</span>`;
-                cleanupConnections();
-                playerId = 'p-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now().toString(36);
-            }
-
+            cleanupConnections();
             role = 'player';
             roomPin = pin;
             playerName = name;
+            playerId = 'p-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now().toString(36);
             playerLastSeenHostAt = Date.now();
 
-            const resetJoinBtn = () => {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
-                }
-            };
-
-            const onPlayerMessage = (data) => {
-                if (!data || !data.type) return;
-                if (data.senderRole === 'host' || data.type === 'JOIN_ACK' || data.type === 'STATE_UPDATE' || data.type === 'HEARTBEAT' || data.type === 'KICKED' || data.type === 'ERROR') {
-                    playerLastSeenHostAt = Date.now();
-                    if (data.type === 'JOIN_ACK' || data.type === 'STATE_UPDATE' || data.type === 'HEARTBEAT') {
-                        joinAccepted = true;
-                        resetJoinBtn();
-                    }
-                    handlePlayerIncomingMessage(data, btn);
-                }
-            };
-
-            // 1. Jalur BroadcastChannel untuk pengujian multi-tab di browser yang sama
             if ('BroadcastChannel' in window) {
-                if (!localChannel) {
-                    localChannel = new BroadcastChannel(`${ROOM_PREFIX}${roomPin}`);
-                    localChannel.onmessage = (event) => onPlayerMessage(event.data);
-                }
+                localChannel = new BroadcastChannel(`${ROOM_PREFIX}${roomPin}`);
+                localChannel.onmessage = (event) => handlePlayerIncomingMessage(event.data, btn);
                 localChannel.postMessage({
                     type: 'JOIN',
                     senderRole: 'player',
@@ -1395,54 +1451,124 @@
                 });
             }
 
-            const candidates = getPlayerTransportCandidates();
-            let transportReady = false;
+            // Watchdog: jika saat kuis aktif tidak ada kabar dari Host > 9 detik, otomatis rotasi jalur
+            playerWatchdogInterval = setInterval(() => {
+                if (role !== 'player' || !roomPin || roomState.status === 'finished' || isFailoverInProgress) return;
+                if (activeTransport && activeTransport !== 'local' && (Date.now() - playerLastSeenHostAt > 9500)) {
+                    triggerPlayerFailover(activeTransport, false);
+                }
+            }, 3000);
+
+            connectPlayerOnBestTransport(getPlayerTransportCandidates(), btn, false).then((ok) => {
+                if (!ok && role === 'player') {
+                    btn.disabled = false;
+                    btn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
+                    updateConnectionBadge('Gagal Terhubung', 'error');
+                    showToast(`Tidak dapat terhubung ke Room PIN ${roomPin}. Periksa PIN atau cek menu 'Jalur Koneksi'.`, "error");
+                    return;
+                }
+
+                // Tunggu konfirmasi JOIN_ACK pertama
+                setTimeout(() => {
+                    if (role === 'player' && roomState.status === 'lobby' && playersList.length === 0 && !isFailoverInProgress) {
+                        btn.disabled = false;
+                        btn.innerHTML = `<span>Masuk ke Room</span> <i class="fa-solid fa-arrow-right"></i>`;
+                        showToast(`Room PIN ${roomPin} tidak merespons atau Host belum membuat room.`, "error");
+                    }
+                }, 6500);
+            });
+        }
+
+        async function connectPlayerOnBestTransport(candidates, joinBtn, isFailover = false) {
+            const onPlayerMessage = (data) => {
+                if (!data || !data.type) return;
+                if (
+                    data.senderRole === 'host' ||
+                    data.type === 'JOIN_ACK' ||
+                    data.type === 'STATE_UPDATE' ||
+                    data.type === 'HEARTBEAT' ||
+                    data.type === 'KICKED' ||
+                    data.type === 'ERROR'
+                ) {
+                    playerLastSeenHostAt = Date.now();
+                    handlePlayerIncomingMessage(data, joinBtn);
+                }
+            };
+
+            if (localChannel) {
+                localChannel.onmessage = (event) => onPlayerMessage(event.data);
+            }
 
             for (const mode of candidates) {
-                if (role !== 'player' || joinAccepted) break;
+                if (role !== 'player') return false;
+                if (isFailover) {
+                    updateConnectionBadge(`Pindah ke ${getTransportLabel(mode)}...`, 'connecting');
+                }
+
                 if (mode === 'local') {
                     if (localChannel) {
                         activeTransport = 'local';
-                        transportReady = true;
-                        break;
+                        playerLastSeenHostAt = Date.now();
+                        localChannel.postMessage({
+                            type: 'JOIN',
+                            senderRole: 'player',
+                            playerId,
+                            name: playerName
+                        });
+                        if (roomState.status === 'lobby') {
+                            updateConnectionBadge(`Terhubung (Tab Lokal) • PIN ${roomPin}`, 'local');
+                        }
+                        return true;
                     }
                 } else if (mode === 'mqtt-emqx' || mode === 'mqtt-hivemq') {
                     const ok = await connectPlayerMqtt(MQTT_BROKERS[mode], onPlayerMessage);
                     if (ok) {
                         activeTransport = mode;
-                        transportReady = true;
-                        break;
+                        return true;
                     }
+                    failedTransports.add(mode);
                 } else if (mode === 'webrtc') {
-                    const ok = await connectPlayerWebRtc(onPlayerMessage, resetJoinBtn);
+                    const ok = await connectPlayerWebRtc(onPlayerMessage);
                     if (ok) {
                         activeTransport = 'webrtc';
-                        transportReady = true;
-                        break;
+                        return true;
                     }
+                    failedTransports.add(mode);
                 }
             }
+            return false;
+        }
 
-            if (!transportReady && !joinAccepted) {
-                resetJoinBtn();
-                updateConnectionBadge('Gagal Terhubung', 'error');
-                showToast(`Tidak dapat terhubung ke Room PIN ${roomPin}. Periksa PIN atau cek menu 'Jalur Koneksi'.`, "error");
-                return;
+        async function triggerPlayerFailover(failedMode, manualSwitch = false) {
+            if (role !== 'player' || !roomPin || !playerName || roomState.status === 'finished' || isFailoverInProgress) return;
+            isFailoverInProgress = true;
+            playerLastSeenHostAt = Date.now();
+
+            updateConnectionBadge('Koneksi terputus, pindah jalur otomatis...', 'connecting');
+            if (!manualSwitch) {
+                showToast("Koneksi terputus. Otomatis berpindah jalur tanpa keluar dari kuis...", "warning");
             }
 
-            // Tunggu konfirmasi JOIN_ACK dari Host
-            setTimeout(() => {
-                if (role === 'player' && !joinAccepted && roomState.status === 'lobby' && playersList.length === 0) {
-                    resetJoinBtn();
-                    showToast(`Room PIN ${roomPin} tidak merespons atau Host belum membuat room.`, "error");
-                }
-            }, 6500);
+            cleanupTransportSockets(true);
+            const ordered = getOrderedCandidates(getPlayerTransportCandidates(), manualSwitch ? null : failedMode);
+            const ok = await connectPlayerOnBestTransport(ordered, document.getElementById('btn-join-submit'), true);
+            isFailoverInProgress = false;
+
+            if (ok) {
+                showToast(`Tersambung kembali lewat ${getTransportLabel(activeTransport)}!`, "success");
+            } else {
+                updateConnectionBadge('Mencoba ulang pindah jalur...', 'connecting');
+                reconnectTimeout = setTimeout(() => {
+                    failedTransports.clear();
+                    triggerPlayerFailover(null, false);
+                }, 2500);
+            }
         }
 
         function getPlayerTransportCandidates() {
-            if (preferredTransport === 'mqtt-emqx') return ['mqtt-emqx', 'local'];
-            if (preferredTransport === 'mqtt-hivemq') return ['mqtt-hivemq', 'local'];
-            if (preferredTransport === 'webrtc') return ['webrtc', 'local'];
+            if (preferredTransport === 'mqtt-emqx') return ['mqtt-emqx', 'mqtt-hivemq', 'webrtc', 'local'];
+            if (preferredTransport === 'mqtt-hivemq') return ['mqtt-hivemq', 'mqtt-emqx', 'webrtc', 'local'];
+            if (preferredTransport === 'webrtc') return ['webrtc', 'mqtt-emqx', 'mqtt-hivemq', 'local'];
             if (preferredTransport === 'local') return ['local'];
             return ['mqtt-emqx', 'mqtt-hivemq', 'webrtc', 'local'];
         }
@@ -1479,10 +1605,7 @@
                         return;
                     }
                     if (role === 'player' && resp.errorCode !== 0 && roomState.status !== 'finished') {
-                        updateConnectionBadge('Menyambung Ulang MQTT...', 'connecting');
-                        reconnectTimeout = setTimeout(() => {
-                            if (role === 'player') connectAsPlayer(roomPin, playerName, true);
-                        }, 2500);
+                        triggerPlayerFailover(brokerCfg.id, false);
                     }
                 };
 
@@ -1517,7 +1640,7 @@
             });
         }
 
-        function connectPlayerWebRtc(onMessageCb, resetJoinBtn) {
+        function connectPlayerWebRtc(onMessageCb) {
             return new Promise((resolve) => {
                 if (typeof Peer === 'undefined') {
                     resolve(false);
@@ -1559,27 +1682,31 @@
                         });
 
                         hostConnection.on('close', () => {
-                            if (role === 'player' && roomState.status !== 'finished') {
-                                updateConnectionBadge('Menghubungkan Ulang...', 'connecting');
-                                reconnectTimeout = setTimeout(() => connectAsPlayer(roomPin, playerName, true), 2500);
+                            if (settled && role === 'player' && roomState.status !== 'finished') {
+                                triggerPlayerFailover('webrtc', false);
                             }
                         });
 
                         hostConnection.on('error', () => {
-                            resetJoinBtn();
-                            finish(false);
+                            if (!settled) {
+                                finish(false);
+                            } else if (role === 'player' && roomState.status !== 'finished') {
+                                triggerPlayerFailover('webrtc', false);
+                            }
                         });
                     });
 
                     peer.on('error', (err) => {
-                        resetJoinBtn();
-                        if (err.type === 'peer-unavailable') {
-                            showToast(`Room PIN ${roomPin} tidak ditemukan pada jalur WebRTC.`, "error");
+                        if (!settled) {
+                            if (err.type === 'peer-unavailable') {
+                                showToast(`Room PIN ${roomPin} tidak ditemukan pada jalur WebRTC.`, "error");
+                            }
+                            finish(false);
+                        } else if (role === 'player' && roomState.status !== 'finished') {
+                            triggerPlayerFailover('webrtc', false);
                         }
-                        finish(false);
                     });
                 } catch (e) {
-                    resetJoinBtn();
                     finish(false);
                 }
             });
@@ -1592,14 +1719,25 @@
                 ts: Date.now()
             });
 
+            let sent = false;
             if (mqttClient && mqttClient.isConnected() && mqttTopicBase) {
-                sendMqttMessage(`${mqttTopicBase}/to-host`, enrichedPayload, false);
+                if (sendMqttMessage(`${mqttTopicBase}/to-host`, enrichedPayload, false)) sent = true;
             }
             if (hostConnection && hostConnection.open) {
-                try { hostConnection.send(enrichedPayload); } catch (e) {}
+                try {
+                    hostConnection.send(enrichedPayload);
+                    sent = true;
+                } catch (e) {}
             }
             if (localChannel) {
-                try { localChannel.postMessage(enrichedPayload); } catch (e) {}
+                try {
+                    localChannel.postMessage(enrichedPayload);
+                    sent = true;
+                } catch (e) {}
+            }
+
+            if (!sent && role === 'player' && roomState.status !== 'finished') {
+                triggerPlayerFailover(activeTransport, false);
             }
         }
 
@@ -1628,27 +1766,30 @@
                 }
                 document.getElementById('player-lobby-pin').textContent = roomPin;
                 document.getElementById('player-lobby-name').textContent = playerName;
-                showToast(`Berhasil bergabung ke Room ${roomPin}!`, "success");
             }
 
-            if (msg.type === 'JOIN_ACK' || msg.type === 'STATE_UPDATE') {
+            if (msg.type === 'JOIN_ACK' || msg.type === 'STATE_UPDATE' || msg.type === 'HEARTBEAT') {
                 const prevStatus = roomState.status;
                 const prevIndex = roomState.currentQuestionIndex;
-
-                // Hitung offset waktu antara perangkat peserta dan Host agar timer 20 detik presisi
                 const incomingState = msg.roomState;
-                roomState = {
-                    status: incomingState.status,
-                    currentQuestionIndex: incomingState.currentQuestionIndex,
-                    totalQuestions: incomingState.totalQuestions,
-                    questionStartTime: incomingState.questionStartTime,
-                    questions: []
-                };
-                if (incomingState.currentQuestion) {
-                    roomState.questions[incomingState.currentQuestionIndex] = incomingState.currentQuestion;
+
+                if (incomingState) {
+                    const preservedQuestions = roomState.questions || [];
+                    roomState = {
+                        status: incomingState.status,
+                        currentQuestionIndex: incomingState.currentQuestionIndex,
+                        totalQuestions: incomingState.totalQuestions || preservedQuestions.length || 5,
+                        questionStartTime: incomingState.questionStartTime,
+                        questions: preservedQuestions
+                    };
+                    if (incomingState.currentQuestion) {
+                        roomState.questions[incomingState.currentQuestionIndex] = incomingState.currentQuestion;
+                    }
                 }
 
-                playersList = msg.players || [];
+                if (Array.isArray(msg.players) && msg.players.length > 0) {
+                    playersList = msg.players;
+                }
                 updatePlayersUI();
                 handleStateTransition(prevStatus, prevIndex);
             }
@@ -1686,7 +1827,6 @@
                 `).join('');
             }
 
-            // Update statistik live saat pertanyaan berlangsung
             if (roomState.status === 'question') {
                 const qIdx = roomState.currentQuestionIndex;
                 const answeredPlayers = playersList.filter(p => p.lastAnsweredIndex === qIdx);
@@ -1723,6 +1863,13 @@
                 switchView('view-quiz-active');
                 if (prevStatus !== 'question' || prevIndex !== roomState.currentQuestionIndex) {
                     setupQuestionScreen();
+                } else {
+                    // Sinkronkan kembali tombol jika sudah menjawab sebelum failover
+                    const me = playersList.find(p => p.id === playerId);
+                    if (role === 'player' && me && me.lastAnsweredIndex === roomState.currentQuestionIndex) {
+                        document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
+                        document.getElementById('player-answer-feedback').classList.remove('hidden');
+                    }
                 }
             } else if (roomState.status === 'leaderboard' || roomState.status === 'finished') {
                 if (timerInterval) clearInterval(timerInterval);
@@ -1881,7 +2028,6 @@
             const qIdx = roomState.currentQuestionIndex;
             const elapsedSec = Math.max(0.05, (Date.now() - (roomState.questionStartTime || Date.now())) / 1000);
 
-            // Kunci tombol segera setelah diklik
             document.querySelectorAll('.option-btn').forEach((btn, idx) => {
                 btn.disabled = true;
                 if (idx === choiceIndex) {
@@ -1889,7 +2035,6 @@
                 }
             });
 
-            // Tampilkan feedback status terkunci
             const feedbackBox = document.getElementById('player-answer-feedback');
             feedbackBox.classList.remove('hidden');
             document.getElementById('feedback-icon').textContent = '🔒';
@@ -1925,7 +2070,6 @@
             document.getElementById('leaderboard-title').textContent = isFinished ? 'Selamat Kepada Para Juara!' : 'Peringkat Tercepat & Tertinggi';
             document.getElementById('correct-answer-reveal').innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> Jawaban Benar: <strong>${correctLetter}. ${escapeHtml(correctText)}</strong>`;
 
-            // Banner Hasil Pribadi Peserta (Benar/Salah, Poin, Peringkat)
             const playerBanner = document.getElementById('player-round-result-banner');
             if (role === 'player') {
                 const myRankIndex = playersList.findIndex(p => p.id === playerId);
@@ -1954,7 +2098,6 @@
                 playerBanner.classList.add('hidden');
             }
 
-            // Podium Top 3
             const top1 = playersList[0];
             const top2 = playersList[1];
             const top3 = playersList[2];
@@ -1968,7 +2111,6 @@
             document.getElementById('podium-3-name').textContent = top3 ? top3.name : '-';
             document.getElementById('podium-3-score').textContent = top3 ? `${top3.score.toLocaleString('id-ID')} pts` : '0 pts';
 
-            // Daftar Peringkat Lengkap (1 sampai 20+ dengan rata-rata waktu)
             const listContainer = document.getElementById('leaderboard-list');
             listContainer.innerHTML = playersList.map((p, index) => {
                 const rank = index + 1;
@@ -2014,7 +2156,6 @@
                 `;
             }).join('');
 
-            // Kontrol Host
             const hostControls = document.getElementById('host-leaderboard-controls');
             const btnNext = document.getElementById('btn-next-question');
             const btnFinalPodium = document.getElementById('btn-show-final-podium');
