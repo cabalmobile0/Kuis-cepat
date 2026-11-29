@@ -50,7 +50,6 @@
             display: none !important;
         }
 
-        /* Header */
         header {
             width: 100%;
             padding: 12px 20px;
@@ -131,7 +130,6 @@
             background: rgba(255, 255, 255, 0.28);
         }
 
-        /* Main Layout */
         main {
             max-width: 1040px;
             margin: 0 auto;
@@ -142,7 +140,6 @@
             justify-content: center;
         }
 
-        /* Hero Landing */
         .hero-header {
             text-align: center;
             color: #fff;
@@ -184,7 +181,6 @@
             align-items: start;
         }
 
-        /* Cards */
         .card {
             background: #fff;
             border-radius: 24px;
@@ -250,7 +246,6 @@
             color: var(--slate-300);
         }
 
-        /* Form Inputs */
         label.field-label {
             display: block;
             font-size: 0.72rem;
@@ -318,7 +313,6 @@
             margin-bottom: 16px;
         }
 
-        /* Active Rooms Selector List */
         .room-list-box {
             display: flex;
             flex-direction: column;
@@ -410,7 +404,6 @@
             gap: 8px;
         }
 
-        /* 3D Buttons */
         .btn {
             display: inline-flex;
             align-items: center;
@@ -427,8 +420,6 @@
             user-select: none;
             -webkit-tap-highlight-color: transparent;
             touch-action: manipulation;
-            position: relative;
-            z-index: 2;
         }
 
         .btn-full { width: 100%; }
@@ -465,7 +456,6 @@
         .btn-rose { background: var(--rose-600); color: #fff; }
         .btn-rose:hover:not(:disabled) { background: #be123c; }
 
-        /* Lobby & Arena */
         .stack {
             display: flex;
             flex-direction: column;
@@ -568,7 +558,6 @@
             color: #fff;
         }
 
-        /* Quiz Active */
         .quiz-topbar {
             display: flex;
             align-items: center;
@@ -669,7 +658,6 @@
             font-size: 0.8rem;
         }
 
-        /* Podium & Leaderboard */
         .podium-wrap {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -732,7 +720,6 @@
             border-color: var(--indigo-600);
         }
 
-        /* Modals */
         .modal-backdrop {
             position: fixed;
             inset: 0;
@@ -824,7 +811,6 @@
             font-size: 0.9rem;
         }
 
-        /* Toast */
         #toast-container {
             position: fixed;
             top: 16px;
@@ -856,7 +842,6 @@
 
     <div id="toast-container"></div>
 
-    <!-- HEADER -->
     <header>
         <div class="brand" id="btn-brand-home">
             <div class="brand-icon">⚡</div>
@@ -872,13 +857,11 @@
     </header>
 
     <main>
-        <!-- ================================================================= -->
-        <!-- VIEW 1: BERANDA (PILIH ROOM MULTI-HOST & BUAT ROOM BERPASSWORD)   -->
-        <!-- ================================================================= -->
+        <!-- VIEW 1: BERANDA -->
         <section id="view-landing">
             <div class="hero-header">
                 <div class="hero-tag">Multiplayer Real-Time • Multi-Room</div>
-                <h1>Siapa Paling Cepat & Tepat?</h1>
+                <h1>Siapa Paling Cepat &amp; Tepat?</h1>
                 <p>Pilih room kuis yang tersedia atau buka room milikmu sendiri—bisa dikunci dengan password agar hanya peserta tertentu yang masuk.</p>
             </div>
 
@@ -946,9 +929,7 @@
             </div>
         </section>
 
-        <!-- ================================================================= -->
-        <!-- VIEW 2: LOBI HOST                                                 -->
-        <!-- ================================================================= -->
+        <!-- VIEW 2: LOBI HOST -->
         <section id="view-host-lobby" class="hidden stack">
             <div class="card host-banner">
                 <div>
@@ -989,9 +970,7 @@
             </div>
         </section>
 
-        <!-- ================================================================= -->
-        <!-- VIEW 3: LOBI PESERTA                                              -->
-        <!-- ================================================================= -->
+        <!-- VIEW 3: LOBI PESERTA -->
         <section id="view-player-lobby" class="hidden" style="max-width: 520px; margin: 0 auto; width: 100%;">
             <div class="card" style="text-align: center;">
                 <div style="width:68px; height:68px; border-radius:50%; background:#d1fae5; color:#059669; font-size:2rem; display:flex; align-items:center; justify-content:center; margin:0 auto 14px; font-weight:900;">✓</div>
@@ -1012,9 +991,7 @@
             </div>
         </section>
 
-        <!-- ================================================================= -->
-        <!-- VIEW 4: ARENA KUIS AKTIF                                          -->
-        <!-- ================================================================= -->
+        <!-- VIEW 4: ARENA KUIS AKTIF -->
         <section id="view-quiz-active" class="hidden stack">
             <div class="card quiz-topbar">
                 <div>
@@ -1076,7 +1053,7 @@
                         🚪 Tutup Room
                     </button>
                     <button type="button" class="btn btn-slate btn-3d" onclick="hostForceEndQuestion()">
-                        ⏭ Akhiri Waktu & Lihat Peringkat
+                        ⏭ Akhiri Waktu &amp; Lihat Peringkat
                     </button>
                 </div>
 
@@ -1090,9 +1067,7 @@
             </div>
         </section>
 
-        <!-- ================================================================= -->
-        <!-- VIEW 5: KLASEMEN & PODIUM                                         -->
-        <!-- ================================================================= -->
+        <!-- VIEW 5: KLASEMEN & PODIUM -->
         <section id="view-leaderboard" class="hidden stack">
             <div id="player-round-result-banner" class="card hidden" style="color:#fff; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
                 <div>
@@ -1107,7 +1082,7 @@
 
             <div class="card" style="text-align:center;">
                 <span id="leaderboard-badge" class="status-chip" style="background:#fef3c7; color:#92400e;">Klasemen Sementara</span>
-                <h2 id="leaderboard-title" style="font-size:1.8rem;">Peringkat Tercepat & Tertinggi</h2>
+                <h2 id="leaderboard-title" style="font-size:1.8rem;">Peringkat Tercepat &amp; Tertinggi</h2>
                 <p id="correct-answer-reveal" style="margin-top:10px; display:inline-block; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:6px 14px; border-radius:12px; font-weight:700;">
                     Jawaban Benar: -
                 </p>
@@ -1142,18 +1117,16 @@
                     Soal Berikutnya →
                 </button>
                 <button type="button" id="btn-show-final-podium" class="btn btn-amber btn-3d hidden" onclick="hostShowFinalPodium()">
-                    🏆 Podium Akhir & Peringkat Lengkap
+                    🏆 Podium Akhir &amp; Peringkat Lengkap
                 </button>
                 <button type="button" id="btn-finish-quiz" class="btn btn-dark btn-3d hidden" onclick="confirmBackToHome()">
-                    🏠 Tutup Room & Kembali ke Beranda
+                    🏠 Tutup Room &amp; Kembali ke Beranda
                 </button>
             </div>
         </section>
     </main>
 
-    <!-- ===================================================================== -->
-    <!-- MODAL INPUT PASSWORD ROOM (PESERTA)                                   -->
-    <!-- ===================================================================== -->
+    <!-- MODAL INPUT PASSWORD ROOM -->
     <div id="modal-room-password" class="modal-backdrop hidden">
         <div class="modal-box modal-sm">
             <div class="modal-header">
@@ -1176,9 +1149,7 @@
         </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- MODAL KONFIRMASI KICK PESERTA                                         -->
-    <!-- ===================================================================== -->
+    <!-- MODAL KONFIRMASI KICK -->
     <div id="modal-confirm-kick" class="modal-backdrop hidden">
         <div class="modal-box modal-sm">
             <div class="modal-body" style="text-align:center;">
@@ -1194,22 +1165,20 @@
         </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- MODAL PENGATURAN SERVER                                               -->
-    <!-- ===================================================================== -->
+    <!-- MODAL PENGATURAN SERVER -->
     <div id="modal-network-settings" class="modal-backdrop hidden">
         <div class="modal-box modal-sm" style="max-width:520px;">
             <div class="modal-header">
                 <div>
                     <h3 style="font-size:1.15rem; font-weight:800;">Pengaturan Server Multiplayer</h3>
-                    <p style="font-size:0.78rem; color:var(--slate-500);">Pilih server WebSocket atau mode lokal multi-tab.</p>
+                    <p style="font-size:0.78rem; color:var(--slate-500);">Koneksi serentak ke 3 server cloud + cadangan tab lokal.</p>
                 </div>
                 <button type="button" class="btn btn-slate" style="padding:8px 12px;" onclick="closeNetworkSettingsModal()">✕</button>
             </div>
             <div class="modal-body">
                 <label class="field-label" for="select-transport-mode">Mode Koneksi</label>
                 <select id="select-transport-mode" onchange="onTransportModeChange(this.value)" style="margin-bottom:16px;">
-                    <option value="auto">Otomatis Multi-Server (EMQX → HiveMQ → Mosquitto)</option>
+                    <option value="auto">Otomatis Tercepat (Uji Serentak EMQX + HiveMQ + Mosquitto)</option>
                     <option value="mqtt-emqx">Server 1: EMQX WSS (wss://broker.emqx.io:8084/mqtt)</option>
                     <option value="mqtt-hivemq">Server 2: HiveMQ WSS (wss://broker.hivemq.com:8884/mqtt)</option>
                     <option value="mqtt-mosquitto">Server 3: Mosquitto WSS (wss://test.mosquitto.org:8081)</option>
@@ -1236,9 +1205,7 @@
         </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- MODAL EDITOR SOAL                                                     -->
-    <!-- ===================================================================== -->
+    <!-- MODAL EDITOR SOAL -->
     <div id="modal-question-editor" class="modal-backdrop hidden">
         <div class="modal-box">
             <div class="modal-header">
@@ -1317,7 +1284,7 @@
                 return packet;
             }
 
-            connect(timeoutMs = 5000) {
+            connect(timeoutMs = 5500) {
                 try {
                     this.ws = new WebSocket(this.url, ['mqtt']);
                     this.ws.binaryType = 'arraybuffer';
@@ -1483,12 +1450,12 @@
         // =====================================================================
         // 2. STATE & KONFIGURASI APLIKASI
         // =====================================================================
-        const APP_NAMESPACE = 'kuiscepat-v9-multi';
+        const APP_NAMESPACE = 'kuiscepat-v10-multi';
         const DISCOVERY_WILDCARD = `${APP_NAMESPACE}/rooms/+`;
         const PROBE_TOPIC = `${APP_NAMESPACE}/probe`;
-        const SESSION_STORAGE_KEY = 'kuiscepat_active_session_v9';
-        const QUESTIONS_STORAGE_KEY = 'kuiscepat_saved_questions_v9';
-        const LOCAL_BUS_STORAGE_KEY = 'kuiscepat_local_bus_v9';
+        const SESSION_STORAGE_KEY = 'kuiscepat_active_session_v10';
+        const QUESTIONS_STORAGE_KEY = 'kuiscepat_saved_questions_v10';
+        const LOCAL_BUS_STORAGE_KEY = 'kuiscepat_local_bus_v10';
         const MAX_PLAYERS = 60;
         const PLAYER_TIMEOUT_MS = 16000;
         const ROOM_STALE_MS = 15000;
@@ -1508,12 +1475,12 @@
             }
         } catch (e) {}
 
-        let activeBrokerIndex = 0;
         let mqttClient = null;
+        let activeBrokerId = null;
         let isMqttConnected = false;
         let isConnectingMqtt = false;
         let reconnectTimer = null;
-        let reconnectAttempt = 0;
+        let probeClients = [];
 
         let localChannel = null;
         let hostHeartbeatInterval = null;
@@ -1579,11 +1546,11 @@
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';
             return String(str)
-                .replace(/&/g, "&")
-                .replace(/</g, "<")
-                .replace(/>/g, ">")
-                .replace(/"/g, """)
-                .replace(/'/g, "'");
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
         }
 
         function showToast(message, type = 'info') {
@@ -1659,7 +1626,7 @@
         }
 
         // =====================================================================
-        // 3. PERSISTENSI SESI ANTI-RELOAD (AMAN DI FILE:// & MOBILE WEBVIEW)
+        // 3. PERSISTENSI SESI ANTI-RELOAD
         // =====================================================================
         function syncUrlHashState() {
             try {
@@ -1813,7 +1780,7 @@
         }
 
         // =====================================================================
-        // 4. KONEKSI NON-BLOCKING & MULTI-ROOM DISCOVERY
+        // 4. KONEKSI SERENTAK (RACE CONNECTION) + MULTI-TAB LOKAL
         // =====================================================================
         function updateConnectionBadge(text, state = 'online') {
             const badge = document.getElementById('connection-badge');
@@ -1936,21 +1903,71 @@
             }, 3000);
         }
 
-        function cleanupCurrentMqttClient() {
+        function cleanupAllMqttClients() {
+            if (probeClients.length > 0) {
+                probeClients.forEach(c => { try { c.close(); } catch (e) {} });
+                probeClients = [];
+            }
             if (mqttClient) {
                 try { mqttClient.close(); } catch (e) {}
                 mqttClient = null;
             }
+            activeBrokerId = null;
             isMqttConnected = false;
             isConnectingMqtt = false;
         }
 
-        function getTargetBrokerConfig() {
-            if (transportMode === 'auto') {
-                const brokerKey = BROKER_ROTATION_ORDER[activeBrokerIndex % BROKER_ROTATION_ORDER.length];
-                return MQTT_BROKERS[brokerKey];
+        function onWinnerConnected(winnerClient, broker) {
+            // Tutup kandidat server lain yang kalah balapan
+            probeClients.forEach(c => {
+                if (c !== winnerClient) {
+                    try { c.close(); } catch (e) {}
+                }
+            });
+            probeClients = [];
+
+            mqttClient = winnerClient;
+            activeBrokerId = broker.id;
+            isMqttConnected = true;
+            isConnectingMqtt = false;
+
+            updateConnectionBadge(`${broker.label} • Terhubung`, 'online');
+            subscribeActiveTopics();
+
+            winnerClient.onMessage = (topic, messageStr) => {
+                if (!messageStr) return;
+                try {
+                    const data = JSON.parse(messageStr);
+                    handleIncomingPacket(data);
+                } catch (e) {}
+            };
+
+            winnerClient.onClose = () => {
+                if (mqttClient === winnerClient) {
+                    isMqttConnected = false;
+                    isConnectingMqtt = false;
+                    scheduleNextServerReconnect();
+                }
+            };
+
+            if (role === 'host' && roomPin) {
+                publishRoomDiscovery(roomState.status !== 'finished');
+                syncSortedPlayersAndBroadcast();
+            } else if (role === 'player' && roomPin && playerName) {
+                setTimeout(() => {
+                    if (role === 'player' && roomPin && playerName) {
+                        sendToHost({
+                            type: 'JOIN',
+                            playerId: playerId,
+                            name: playerName,
+                            password: joinedRoomPassword,
+                            isReconnect: true
+                        });
+                    }
+                }, 150);
+            } else {
+                publishMqtt(PROBE_TOPIC, { type: 'WHO_IS_HOST', ts: Date.now() }, false);
             }
-            return MQTT_BROKERS[transportMode] || MQTT_BROKERS['mqtt-emqx'];
         }
 
         function connectPersistentServer(isReconnect = false) {
@@ -1960,8 +1977,8 @@
             }
 
             if (transportMode === 'local') {
-                cleanupCurrentMqttClient();
-                updateConnectionBadge('Mode Tab Lokal', 'local');
+                cleanupAllMqttClients();
+                updateConnectionBadge('Mode Tab Lokal Aktif', 'local');
                 return;
             }
 
@@ -1971,91 +1988,60 @@
                 return;
             }
 
-            cleanupCurrentMqttClient();
-            const broker = getTargetBrokerConfig();
+            cleanupAllMqttClients();
             isConnectingMqtt = true;
 
+            const candidateKeys = transportMode === 'auto'
+                ? BROKER_ROTATION_ORDER
+                : [transportMode];
+
             updateConnectionBadge(
-                isReconnect ? `Beralih ke ${broker.label}...` : `Menyambungkan ${broker.label}...`,
+                transportMode === 'auto' ? 'Mencari Server Tercepat...' : `Menyambungkan ${MQTT_BROKERS[transportMode].label}...`,
                 'connecting'
             );
 
-            try {
-                const cid = 'kc9-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now().toString(36);
+            let settled = false;
+            let failedCount = 0;
+
+            candidateKeys.forEach((key) => {
+                const broker = MQTT_BROKERS[key];
+                if (!broker) return;
+
+                const cid = 'kc10-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now().toString(36);
                 const client = new MiniMqttClient(broker.url, cid);
-                mqttClient = client;
+                probeClients.push(client);
 
                 client.onConnect = () => {
-                    isMqttConnected = true;
-                    isConnectingMqtt = false;
-                    reconnectAttempt = 0;
-
-                    updateConnectionBadge(`${broker.label} • Terhubung`, 'online');
-                    subscribeActiveTopics();
-
-                    if (role === 'host' && roomPin) {
-                        publishRoomDiscovery(roomState.status !== 'finished');
-                        syncSortedPlayersAndBroadcast();
-                    } else if (role === 'player' && roomPin && playerName) {
-                        setTimeout(() => {
-                            if (role === 'player' && roomPin && playerName) {
-                                sendToHost({
-                                    type: 'JOIN',
-                                    playerId: playerId,
-                                    name: playerName,
-                                    password: joinedRoomPassword,
-                                    isReconnect: true
-                                });
-                            }
-                        }, 180);
-                    } else {
-                        publishMqtt(PROBE_TOPIC, { type: 'WHO_IS_HOST', ts: Date.now() }, false);
+                    if (settled) {
+                        try { client.close(); } catch (e) {}
+                        return;
                     }
-                };
-
-                client.onMessage = (topic, messageStr) => {
-                    if (!messageStr) return;
-                    try {
-                        const data = JSON.parse(messageStr);
-                        handleIncomingPacket(data);
-                    } catch (e) {}
+                    settled = true;
+                    onWinnerConnected(client, broker);
                 };
 
                 client.onError = () => {
-                    cleanupCurrentMqttClient();
-                    scheduleNextServerReconnect();
+                    failedCount++;
+                    if (!settled && failedCount >= candidateKeys.length) {
+                        settled = true;
+                        isConnectingMqtt = false;
+                        updateConnectionBadge('Mode Lokal (Server Offline)', 'local');
+                        scheduleNextServerReconnect();
+                    }
                 };
 
-                client.onClose = () => {
-                    isMqttConnected = false;
-                    isConnectingMqtt = false;
-                    scheduleNextServerReconnect();
-                };
-
-                client.connect(4500);
-            } catch (e) {
-                cleanupCurrentMqttClient();
-                scheduleNextServerReconnect();
-            }
+                client.connect(5500);
+            });
         }
 
         function scheduleNextServerReconnect() {
             if (transportMode === 'local') return;
             if (reconnectTimer) return;
 
-            reconnectAttempt++;
-            if (transportMode === 'auto') {
-                activeBrokerIndex = (activeBrokerIndex + 1) % BROKER_ROTATION_ORDER.length;
-            }
-
-            const nextBroker = getTargetBrokerConfig();
-            const delayMs = Math.min(4000, 900 + reconnectAttempt * 400);
-            updateConnectionBadge(`Mencoba ${nextBroker.label}...`, 'connecting');
-
             reconnectTimer = setTimeout(() => {
                 reconnectTimer = null;
                 connectPersistentServer(true);
-            }, delayMs);
+            }, 3500);
         }
 
         function subscribeActiveTopics() {
@@ -2094,9 +2080,7 @@
         function onTransportModeChange(newMode) {
             transportMode = newMode;
             try { localStorage.setItem('kuiscepat_transport_mode', newMode); } catch (e) {}
-            reconnectAttempt = 0;
-            activeBrokerIndex = 0;
-            cleanupCurrentMqttClient();
+            cleanupAllMqttClients();
             connectPersistentServer(Boolean(role));
         }
 
@@ -2123,8 +2107,8 @@
                 };
 
                 client.onConnect = () => finish(true, '✅ Online');
-                client.onError = () => finish(false, '❌ Gagal');
-                client.connect(4500);
+                client.onError = () => finish(false, '❌ Diblokir/Gagal');
+                client.connect(5000);
             });
         }
 
@@ -2590,7 +2574,7 @@
         }
 
         // =====================================================================
-        // 6. MODE PESERTA (PILIH ROOM, VERIFIKASI PASSWORD & ANTI-STUCK JOIN)
+        // 6. MODE PESERTA
         // =====================================================================
         function startPlayerPingLoop() {
             if (playerPingInterval) clearInterval(playerPingInterval);
