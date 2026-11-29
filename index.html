@@ -146,7 +146,7 @@
         .hero-header {
             text-align: center;
             color: #fff;
-            margin-bottom: 32px;
+            margin-bottom: 28px;
         }
 
         .hero-tag {
@@ -157,13 +157,13 @@
             border-radius: 999px;
             font-size: 0.85rem;
             font-weight: 700;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
         }
 
         .hero-header h1 {
-            font-size: clamp(1.8rem, 4vw, 2.9rem);
+            font-size: clamp(1.7rem, 4vw, 2.8rem);
             font-weight: 900;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
             letter-spacing: -0.02em;
         }
 
@@ -171,12 +171,12 @@
             color: rgba(255, 255, 255, 0.88);
             max-width: 560px;
             margin: 0 auto;
-            font-size: 1rem;
+            font-size: 0.98rem;
         }
 
         .grid-2 {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
             gap: 24px;
             max-width: 960px;
             margin: 0 auto;
@@ -188,7 +188,7 @@
         .card {
             background: #fff;
             border-radius: 24px;
-            padding: 28px;
+            padding: 26px;
             box-shadow: 0 20px 40px rgba(0, 0, 0, 0.22);
         }
 
@@ -203,17 +203,17 @@
             align-items: center;
             justify-content: space-between;
             gap: 10px;
-            margin-bottom: 18px;
+            margin-bottom: 16px;
         }
 
         .icon-box {
-            width: 52px;
-            height: 52px;
+            width: 50px;
+            height: 50px;
             border-radius: 16px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.5rem;
+            font-size: 1.45rem;
             font-weight: 800;
         }
 
@@ -235,7 +235,7 @@
         }
 
         .card h2 {
-            font-size: 1.45rem;
+            font-size: 1.4rem;
             font-weight: 800;
             margin-bottom: 6px;
         }
@@ -243,7 +243,7 @@
         .card p.desc {
             font-size: 0.9rem;
             color: var(--slate-500);
-            margin-bottom: 18px;
+            margin-bottom: 16px;
         }
 
         .card-dark p.desc {
@@ -426,6 +426,9 @@
             text-decoration: none;
             user-select: none;
             -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+            position: relative;
+            z-index: 2;
         }
 
         .btn-full { width: 100%; }
@@ -855,7 +858,7 @@
 
     <!-- HEADER -->
     <header>
-        <div class="brand" onclick="confirmBackToHome()">
+        <div class="brand" id="btn-brand-home">
             <div class="brand-icon">⚡</div>
             <span>KuisCepat!</span>
         </div>
@@ -863,8 +866,8 @@
             <span id="connection-badge" class="badge-pill">
                 <span class="dot"></span> Siap
             </span>
-            <button type="button" class="btn-header" onclick="openNetworkSettingsModal()">Server</button>
-            <button type="button" class="btn-header" onclick="hardResetApp()" title="Tutup room & bersihkan sesi">Reset</button>
+            <button type="button" class="btn-header" id="btn-header-server">Server</button>
+            <button type="button" class="btn-header" id="btn-header-reset" title="Tutup room & bersihkan sesi">Reset</button>
         </div>
     </header>
 
@@ -889,11 +892,11 @@
                     <h2>Gabung Kuis (Peserta)</h2>
                     <p class="desc">Pilih salah satu room aktif yang dibuka Host, lalu masukkan namamu untuk langsung bergabung.</p>
 
-                    <form id="form-join-room" onsubmit="handleJoinSubmit(event)">
+                    <form id="form-join-room">
                         <div class="form-group">
                             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                                 <label class="field-label" style="margin-bottom:0;">Pilih Room Aktif</label>
-                                <button type="button" onclick="refreshActiveRooms()" style="background:none; border:none; color:var(--indigo-600); font-size:0.75rem; font-weight:800; cursor:pointer;">↻ Segarkan</button>
+                                <button type="button" id="btn-refresh-rooms" style="background:none; border:none; color:var(--indigo-600); font-size:0.75rem; font-weight:800; cursor:pointer;">↻ Segarkan</button>
                             </div>
                             <div id="active-rooms-list" class="room-list-box">
                                 <div class="empty-rooms-placeholder">Belum ada room aktif. Tunggu Host membuka room...</div>
@@ -936,7 +939,7 @@
                         <div>🚪 Jika Host klik Reset / Keluar Room, seluruh peserta otomatis keluar</div>
                     </div>
 
-                    <button type="button" id="btn-create-room" onclick="createHostRoom()" class="btn btn-amber btn-3d btn-full">
+                    <button type="button" id="btn-create-room" class="btn btn-amber btn-3d btn-full">
                         ＋ Buka Room Kuis Sekarang
                     </button>
                 </div>
@@ -1160,7 +1163,7 @@
                 </div>
                 <button type="button" class="btn btn-slate" style="padding:8px 12px;" onclick="closeRoomPasswordModal()">✕</button>
             </div>
-            <form onsubmit="submitRoomPasswordModal(event)">
+            <form id="form-room-password">
                 <div class="modal-body">
                     <label class="field-label" for="input-join-room-password">Password Room</label>
                     <input type="password" id="input-join-room-password" placeholder="Ketik password room..." required>
@@ -1331,15 +1334,17 @@
                 }, timeoutMs);
 
                 this.ws.onopen = () => {
-                    const proto = MiniMqttClient.encodeStr('MQTT');
-                    const varHeader = new Uint8Array(proto.length + 4);
-                    varHeader.set(proto, 0);
-                    varHeader[proto.length] = 4;
-                    varHeader[proto.length + 1] = 2;
-                    varHeader[proto.length + 2] = 0;
-                    varHeader[proto.length + 3] = 25;
-                    const payload = MiniMqttClient.encodeStr(this.clientId);
-                    this.ws.send(MiniMqttClient.buildPacket(0x10, varHeader, payload));
+                    try {
+                        const proto = MiniMqttClient.encodeStr('MQTT');
+                        const varHeader = new Uint8Array(proto.length + 4);
+                        varHeader.set(proto, 0);
+                        varHeader[proto.length] = 4;
+                        varHeader[proto.length + 1] = 2;
+                        varHeader[proto.length + 2] = 0;
+                        varHeader[proto.length + 3] = 25;
+                        const payload = MiniMqttClient.encodeStr(this.clientId);
+                        this.ws.send(MiniMqttClient.buildPacket(0x10, varHeader, payload));
+                    } catch (e) {}
                 };
 
                 this.ws.onmessage = (evt) => {
@@ -1476,14 +1481,14 @@
         }
 
         // =====================================================================
-        // 2. STATE & KONFIGURASI APLIKASI (MULTI-ROOM & PASSWORD)
+        // 2. STATE & KONFIGURASI APLIKASI
         // =====================================================================
-        const APP_NAMESPACE = 'kuiscepat-v8-multi';
+        const APP_NAMESPACE = 'kuiscepat-v9-multi';
         const DISCOVERY_WILDCARD = `${APP_NAMESPACE}/rooms/+`;
         const PROBE_TOPIC = `${APP_NAMESPACE}/probe`;
-        const SESSION_STORAGE_KEY = 'kuiscepat_active_session_v8';
-        const QUESTIONS_STORAGE_KEY = 'kuiscepat_saved_questions_v8';
-        const LOCAL_BUS_STORAGE_KEY = 'kuiscepat_local_bus_v8';
+        const SESSION_STORAGE_KEY = 'kuiscepat_active_session_v9';
+        const QUESTIONS_STORAGE_KEY = 'kuiscepat_saved_questions_v9';
+        const LOCAL_BUS_STORAGE_KEY = 'kuiscepat_local_bus_v9';
         const MAX_PLAYERS = 60;
         const PLAYER_TIMEOUT_MS = 16000;
         const ROOM_STALE_MS = 15000;
@@ -1521,6 +1526,7 @@
         let roomPin = null;
         let hostRoomTitle = '';
         let hostRoomPassword = '';
+        let hostRoomCreatedAt = 0;
         let joinedRoomTitle = '';
         let joinedRoomPassword = '';
         let isWaitingJoinAck = false;
@@ -1581,17 +1587,19 @@
         }
 
         function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            if (!container) return;
-            const toast = document.createElement('div');
-            toast.className = `toast-item ${type}`;
-            toast.textContent = message;
-            container.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transition = 'opacity 0.25s';
-                setTimeout(() => toast.remove(), 260);
-            }, 3400);
+            try {
+                const container = document.getElementById('toast-container');
+                if (!container) return;
+                const toast = document.createElement('div');
+                toast.className = `toast-item ${type}`;
+                toast.textContent = message;
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.25s';
+                    setTimeout(() => toast.remove(), 260);
+                }, 3400);
+            } catch (e) {}
         }
 
         function switchView(viewId) {
@@ -1602,6 +1610,7 @@
             });
             const target = document.getElementById(viewId);
             if (target) target.classList.remove('hidden');
+            try { window.scrollTo(0, 0); } catch (e) {}
         }
 
         function resetJoinButtonUI() {
@@ -1614,15 +1623,17 @@
 
         function hardResetApp() {
             explicitLeaveTriggered = true;
-            if (role === 'host' && roomPin) {
-                closeHostRoomAndNotifyAll();
-            } else if (role === 'player' && roomPin && playerName) {
-                sendToHost({
-                    type: 'LEAVE',
-                    playerId: playerId,
-                    name: playerName
-                });
-            }
+            try {
+                if (role === 'host' && roomPin) {
+                    closeHostRoomAndNotifyAll();
+                } else if (role === 'player' && roomPin && playerName) {
+                    sendToHost({
+                        type: 'LEAVE',
+                        playerId: playerId,
+                        name: playerName
+                    });
+                }
+            } catch (e) {}
 
             stopRoleIntervals();
             isWaitingJoinAck = false;
@@ -1648,13 +1659,14 @@
         }
 
         // =====================================================================
-        // 3. PERSISTENSI SESI ANTI-RELOAD
+        // 3. PERSISTENSI SESI ANTI-RELOAD (AMAN DI FILE:// & MOBILE WEBVIEW)
         // =====================================================================
         function syncUrlHashState() {
             try {
+                if (window.location.protocol === 'file:') return;
                 if (!role || !roomPin) {
                     if (window.location.hash) {
-                        history.replaceState(null, '', window.location.pathname + window.location.search);
+                        window.location.hash = '';
                     }
                     return;
                 }
@@ -1662,7 +1674,7 @@
                 params.set('role', role);
                 params.set('pin', roomPin);
                 if (role === 'player' && playerName) params.set('name', playerName);
-                history.replaceState(null, '', '#' + params.toString());
+                window.location.hash = params.toString();
             } catch (e) {}
         }
 
@@ -1673,6 +1685,7 @@
                 roomPin,
                 hostRoomTitle,
                 hostRoomPassword,
+                hostRoomCreatedAt,
                 joinedRoomTitle,
                 joinedRoomPassword,
                 playerId,
@@ -1698,8 +1711,8 @@
 
         function clearSessionSnapshot() {
             try {
-                if (window.location.hash) {
-                    history.replaceState(null, '', window.location.pathname + window.location.search);
+                if (window.location.protocol !== 'file:' && window.location.hash) {
+                    window.location.hash = '';
                 }
             } catch (e) {}
             try { sessionStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) {}
@@ -1725,35 +1738,6 @@
                 } catch (e) {}
             }
 
-            try {
-                if (window.location.hash && window.location.hash.length > 1) {
-                    const params = new URLSearchParams(window.location.hash.slice(1));
-                    const hRole = params.get('role');
-                    const hPin = params.get('pin');
-                    const hName = params.get('name');
-                    if ((hRole === 'host' || hRole === 'player') && hPin) {
-                        if (!snap || snap.roomPin !== hPin || snap.role !== hRole) {
-                            snap = {
-                                role: hRole,
-                                roomPin: hPin,
-                                playerName: hName || '',
-                                roomState: {
-                                    status: 'lobby',
-                                    currentQuestionIndex: 0,
-                                    totalQuestions: hostQuestions.length,
-                                    questionStartTime: null,
-                                    questions: JSON.parse(JSON.stringify(hostQuestions))
-                                },
-                                hostQuestions: JSON.parse(JSON.stringify(hostQuestions)),
-                                activePlayers: [],
-                                playerScoreArchive: [],
-                                playersList: []
-                            };
-                        }
-                    }
-                }
-            } catch (e) {}
-
             return snap;
         }
 
@@ -1766,6 +1750,7 @@
                 roomPin = snap.roomPin;
                 hostRoomTitle = snap.hostRoomTitle || `Room #${roomPin}`;
                 hostRoomPassword = snap.hostRoomPassword || '';
+                hostRoomCreatedAt = snap.hostRoomCreatedAt || Date.now();
                 joinedRoomTitle = snap.joinedRoomTitle || `Room #${roomPin}`;
                 joinedRoomPassword = snap.joinedRoomPassword || '';
                 playerId = snap.playerId || null;
@@ -1865,7 +1850,6 @@
                 selectedRoomPin = activeRooms[0].pin;
             }
 
-            // Langsung subscribe topik room terpilih lebih awal agar tidak pernah ketinggalan JOIN_ACK
             if (!role && selectedRoomPin) {
                 preSubscribeRoomForPlayer(selectedRoomPin);
             }
@@ -1997,7 +1981,7 @@
             );
 
             try {
-                const cid = 'kc8-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now().toString(36);
+                const cid = 'kc9-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now().toString(36);
                 const client = new MiniMqttClient(broker.url, cid);
                 mqttClient = client;
 
@@ -2177,16 +2161,18 @@
 
         function confirmBackToHome() {
             explicitLeaveTriggered = true;
-            if (role === 'host' && roomPin) {
-                closeHostRoomAndNotifyAll();
-                showToast("Room ditutup dan seluruh peserta telah dikeluarkan.", "info");
-            } else if (role === 'player' && roomPin && playerName) {
-                sendToHost({
-                    type: 'LEAVE',
-                    playerId: playerId,
-                    name: playerName
-                });
-            }
+            try {
+                if (role === 'host' && roomPin) {
+                    closeHostRoomAndNotifyAll();
+                    showToast("Room ditutup dan seluruh peserta telah dikeluarkan.", "info");
+                } else if (role === 'player' && roomPin && playerName) {
+                    sendToHost({
+                        type: 'LEAVE',
+                        playerId: playerId,
+                        name: playerName
+                    });
+                }
+            } catch (e) {}
 
             stopRoleIntervals();
             isWaitingJoinAck = false;
@@ -2300,14 +2286,18 @@
         function createHostRoom() {
             try {
                 explicitLeaveTriggered = false;
+                stopRoleIntervals();
                 role = 'host';
                 activePlayersMap.clear();
                 playerScoreArchive.clear();
                 playersList = [];
 
                 roomPin = Math.floor(100000 + Math.random() * 900000).toString();
-                const customTitle = document.getElementById('input-host-room-name').value.trim();
-                const customPassword = document.getElementById('input-host-room-password').value.trim();
+                hostRoomCreatedAt = Date.now();
+                const nameEl = document.getElementById('input-host-room-name');
+                const passEl = document.getElementById('input-host-room-password');
+                const customTitle = nameEl ? nameEl.value.trim() : '';
+                const customPassword = passEl ? passEl.value.trim() : '';
 
                 hostRoomTitle = customTitle || `Room #${roomPin}`;
                 hostRoomPassword = customPassword;
@@ -2324,7 +2314,12 @@
                 updatePlayersUI();
                 switchView('view-host-lobby');
 
-                subscribeActiveTopics();
+                if (mqttClient && mqttClient.connected) {
+                    subscribeActiveTopics();
+                } else {
+                    connectPersistentServer(false);
+                }
+
                 publishRoomDiscovery(true);
                 startHostBackgroundLoops();
                 saveSessionSnapshot();
@@ -2336,7 +2331,7 @@
                     "success"
                 );
             } catch (err) {
-                alert("Gagal membuka room: " + (err && err.message ? err.message : err));
+                showToast("Gagal membuka room: " + (err && err.message ? err.message : err), "error");
             }
         }
 
@@ -2350,6 +2345,7 @@
                 hasPassword: Boolean(hostRoomPassword),
                 status: roomState.status,
                 playerCount: activePlayersMap.size,
+                createdAt: hostRoomCreatedAt || Date.now(),
                 ts: Date.now()
             };
             publishMqtt(`${APP_NAMESPACE}/rooms/${roomPin}`, payload, isActive);
@@ -2694,7 +2690,6 @@
                 });
             };
 
-            // Kirim langsung & ulangi setiap 1.1 detik sampai Host merespons JOIN_ACK
             dispatchJoinRequest();
             setTimeout(dispatchJoinRequest, 250);
 
@@ -3390,7 +3385,7 @@
         }
 
         // =====================================================================
-        // 9. INISIALISASI AWAL
+        // 9. INISIALISASI AWAL & EVENT BINDING
         // =====================================================================
         window.addEventListener('pagehide', () => {
             if (!explicitLeaveTriggered) saveSessionSnapshot();
@@ -3399,7 +3394,48 @@
             if (!explicitLeaveTriggered) saveSessionSnapshot();
         });
 
+        function bindStaticUiEvents() {
+            const btnCreate = document.getElementById('btn-create-room');
+            if (btnCreate) {
+                btnCreate.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    createHostRoom();
+                });
+            }
+
+            const formJoin = document.getElementById('form-join-room');
+            if (formJoin) {
+                formJoin.addEventListener('submit', handleJoinSubmit);
+            }
+
+            const formPass = document.getElementById('form-room-password');
+            if (formPass) {
+                formPass.addEventListener('submit', submitRoomPasswordModal);
+            }
+
+            const btnRefresh = document.getElementById('btn-refresh-rooms');
+            if (btnRefresh) {
+                btnRefresh.addEventListener('click', refreshActiveRooms);
+            }
+
+            const btnBrand = document.getElementById('btn-brand-home');
+            if (btnBrand) {
+                btnBrand.addEventListener('click', confirmBackToHome);
+            }
+
+            const btnServer = document.getElementById('btn-header-server');
+            if (btnServer) {
+                btnServer.addEventListener('click', openNetworkSettingsModal);
+            }
+
+            const btnReset = document.getElementById('btn-header-reset');
+            if (btnReset) {
+                btnReset.addEventListener('click', hardResetApp);
+            }
+        }
+
         (function initApp() {
+            bindStaticUiEvents();
             initLocalBuses();
             const selectEl = document.getElementById('select-transport-mode');
             if (selectEl) selectEl.value = transportMode;
