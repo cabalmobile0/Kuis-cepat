@@ -37,10 +37,15 @@
             padding: 0;
         }
 
+        html, body {
+            overscroll-behavior-y: none;
+            -webkit-overflow-scrolling: touch;
+        }
+
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #db2777 100%);
-            min-height: 100vh;
+            min-height: 100dvh;
             color: var(--slate-800);
             line-height: 1.5;
             overflow-x: hidden;
@@ -134,7 +139,7 @@
             max-width: 1040px;
             margin: 0 auto;
             padding: 28px 16px 48px;
-            min-height: calc(100vh - 66px);
+            min-height: calc(100dvh - 66px);
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -1491,9 +1496,11 @@
 
         let role = null;
         let roomPin = null;
+        const HOST_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
         let hostRoomTitle = '';
         let hostRoomPassword = '';
         let hostRoomCreatedAt = 0;
+        let lastPlayerJoinedAt = 0;
         let joinedRoomTitle = '';
         let joinedRoomPassword = '';
         let isWaitingJoinAck = false;
@@ -1577,7 +1584,6 @@
             });
             const target = document.getElementById(viewId);
             if (target) target.classList.remove('hidden');
-            try { window.scrollTo(0, 0); } catch (e) {}
         }
 
         function resetJoinButtonUI() {
@@ -1608,6 +1614,8 @@
             roomPin = null;
             hostRoomTitle = '';
             hostRoomPassword = '';
+            hostRoomCreatedAt = 0;
+            lastPlayerJoinedAt = 0;
             joinedRoomTitle = '';
             joinedRoomPassword = '';
             playerId = null;
@@ -1653,6 +1661,7 @@
                 hostRoomTitle,
                 hostRoomPassword,
                 hostRoomCreatedAt,
+                lastPlayerJoinedAt,
                 joinedRoomTitle,
                 joinedRoomPassword,
                 playerId,
@@ -1718,6 +1727,7 @@
                 hostRoomTitle = snap.hostRoomTitle || `Room #${roomPin}`;
                 hostRoomPassword = snap.hostRoomPassword || '';
                 hostRoomCreatedAt = snap.hostRoomCreatedAt || Date.now();
+                lastPlayerJoinedAt = snap.lastPlayerJoinedAt || hostRoomCreatedAt;
                 joinedRoomTitle = snap.joinedRoomTitle || `Room #${roomPin}`;
                 joinedRoomPassword = snap.joinedRoomPassword || '';
                 playerId = snap.playerId || null;
@@ -2215,6 +2225,28 @@
             }
         }
 
+        function expireIdleHostRoom() {
+            if (role !== 'host' || !roomPin) return;
+            explicitLeaveTriggered = true;
+            closeHostRoomAndNotifyAll();
+            stopRoleIntervals();
+            role = null;
+            roomPin = null;
+            hostRoomTitle = '';
+            hostRoomPassword = '';
+            hostRoomCreatedAt = 0;
+            lastPlayerJoinedAt = 0;
+            activePlayersMap.clear();
+            playerScoreArchive.clear();
+            playersList = [];
+            clearSessionSnapshot();
+            renderActiveRoomsList();
+            switchView('view-landing');
+            refreshActiveRooms();
+            showToast("Room ditutup otomatis karena tidak ada peserta yang join selama 2 menit.", "warning");
+            setTimeout(() => { explicitLeaveTriggered = false; }, 300);
+        }
+
         function startHostBackgroundLoops() {
             stopRoleIntervals();
             hostHeartbeatInterval = setInterval(() => {
@@ -2242,6 +2274,11 @@
                 }
 
                 if (removedAny) syncSortedPlayersAndBroadcast();
+
+                const idleAnchor = lastPlayerJoinedAt || hostRoomCreatedAt || now;
+                if (activePlayersMap.size === 0 && (now - idleAnchor >= HOST_IDLE_TIMEOUT_MS)) {
+                    expireIdleHostRoom();
+                }
             }, 2500);
         }
 
@@ -2278,6 +2315,7 @@
 
                 roomPin = Math.floor(100000 + Math.random() * 900000).toString();
                 hostRoomCreatedAt = Date.now();
+                lastPlayerJoinedAt = hostRoomCreatedAt;
                 const nameEl = document.getElementById('input-host-room-name');
                 const passEl = document.getElementById('input-host-room-password');
                 const customTitle = nameEl ? nameEl.value.trim() : '';
@@ -2342,6 +2380,7 @@
             if (!nameKey) return;
 
             if (msg.type === 'JOIN') {
+                lastPlayerJoinedAt = Date.now();
                 if (hostRoomPassword && String(msg.password || '') !== hostRoomPassword) {
                     broadcastToAllPlayers({
                         type: 'JOIN_REJECTED',
