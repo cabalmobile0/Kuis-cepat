@@ -1455,7 +1455,7 @@
         // =====================================================================
         // 2. STATE & KONFIGURASI APLIKASI
         // =====================================================================
-        const APP_NAMESPACE = 'kuiscepat-v10-multi';
+        const APP_NAMESPACE = 'kuiscepat-v11-multi';
         const DISCOVERY_WILDCARD = `${APP_NAMESPACE}/rooms/+`;
         const PROBE_TOPIC = `${APP_NAMESPACE}/probe`;
         const SESSION_STORAGE_KEY = 'kuiscepat_active_session_v10';
@@ -1753,6 +1753,17 @@
                     );
                     playerScoreArchive = new Map(snap.playerScoreArchive || []);
                     playersList = getSortedPlayersArray();
+
+                    const idleAnchor = lastPlayerJoinedAt || hostRoomCreatedAt || now;
+                    if (activePlayersMap.size === 0 && (now - idleAnchor >= HOST_IDLE_TIMEOUT_MS)) {
+                        clearSessionSnapshot();
+                        role = null;
+                        roomPin = null;
+                        activePlayersMap.clear();
+                        playerScoreArchive.clear();
+                        playersList = [];
+                        return false;
+                    }
 
                     updateHostLobbyHeaderUI();
                     startHostBackgroundLoops();
@@ -2195,7 +2206,8 @@
             if (!msg || !msg.type) return;
 
             if (msg.type === 'DISCOVERY' && msg.pin) {
-                if (msg.active && msg.status !== 'finished') {
+                const msgAge = Date.now() - Number(msg.ts || 0);
+                if (msg.active && msg.status !== 'finished' && msgAge <= ROOM_STALE_MS) {
                     discoveredRoomsMap.set(msg.pin, {
                         pin: msg.pin,
                         title: msg.title || `Room #${msg.pin}`,
@@ -2370,7 +2382,7 @@
                 createdAt: hostRoomCreatedAt || Date.now(),
                 ts: Date.now()
             };
-            publishMqtt(`${APP_NAMESPACE}/rooms/${roomPin}`, payload, isActive);
+            publishMqtt(`${APP_NAMESPACE}/rooms/${roomPin}`, payload, false);
             emitLocalBus(payload);
         }
 
