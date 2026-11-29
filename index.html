@@ -922,8 +922,8 @@
                     <p class="desc">Buka room baru (bisa paralel beberapa Host). Peserta dapat memilih room milikmu di daftar room aktif.</p>
 
                     <div class="form-group">
-                        <label class="field-label" for="input-host-room-name">Nama Room / Kelas (Opsional)</label>
-                        <input type="text" id="input-host-room-name" maxlength="28" placeholder="Contoh: Kelas N5 - Sensei Budi">
+                        <label class="field-label" for="input-host-room-name">Nama Room (Opsional)</label>
+                        <input type="text" id="input-host-room-name" maxlength="28" placeholder="Contoh: Kuis Umum - Ruang A">
                     </div>
 
                     <div class="form-group">
@@ -1234,7 +1234,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- MODAL EDITOR SOAL (TANPA SOAL DEFAULT & PLACEHOLDER BAYANGAN)         -->
+    <!-- MODAL EDITOR SOAL                                                     -->
     <!-- ===================================================================== -->
     <div id="modal-question-editor" class="modal-backdrop hidden">
         <div class="modal-box">
@@ -1514,6 +1514,7 @@
         let hostHeartbeatInterval = null;
         let hostPruneInterval = null;
         let playerPingInterval = null;
+        let joinRetryInterval = null;
         let discoveryPruneInterval = null;
 
         let role = null;
@@ -1522,8 +1523,8 @@
         let hostRoomPassword = '';
         let joinedRoomTitle = '';
         let joinedRoomPassword = '';
+        let isWaitingJoinAck = false;
 
-        // Map<pin, { pin, title, hasPassword, status, playerCount, lastSeenAt }>
         let discoveredRoomsMap = new Map();
         let selectedRoomPin = null;
         let pendingJoinTargetRoom = null;
@@ -1603,7 +1604,14 @@
             if (target) target.classList.remove('hidden');
         }
 
-        // Jika Host klik Reset, semua peserta juga langsung dikeluarkan
+        function resetJoinButtonUI() {
+            const btn = document.getElementById('btn-join-submit');
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Masuk ke Room Terpilih →';
+            }
+        }
+
         function hardResetApp() {
             explicitLeaveTriggered = true;
             if (role === 'host' && roomPin) {
@@ -1617,6 +1625,7 @@
             }
 
             stopRoleIntervals();
+            isWaitingJoinAck = false;
             role = null;
             roomPin = null;
             hostRoomTitle = '';
@@ -1630,6 +1639,7 @@
             playerScoreArchive.clear();
             playersList = [];
             clearSessionSnapshot();
+            resetJoinButtonUI();
             renderActiveRoomsList();
             switchView('view-landing');
             refreshActiveRooms();
@@ -1827,6 +1837,13 @@
             badge.innerHTML = `<span class="${dotClass}"></span> ${escapeHtml(text)}`;
         }
 
+        function preSubscribeRoomForPlayer(pin) {
+            if (!pin || !mqttClient || !mqttClient.connected) return;
+            try {
+                mqttClient.subscribe(`${APP_NAMESPACE}/room/${pin}/to-players`);
+            } catch (e) {}
+        }
+
         function renderActiveRoomsList() {
             const indicator = document.getElementById('live-room-indicator');
             const listContainer = document.getElementById('active-rooms-list');
@@ -1846,6 +1863,11 @@
 
             if (!selectedRoomPin || !activeRooms.some(r => r.pin === selectedRoomPin)) {
                 selectedRoomPin = activeRooms[0].pin;
+            }
+
+            // Langsung subscribe topik room terpilih lebih awal agar tidak pernah ketinggalan JOIN_ACK
+            if (!role && selectedRoomPin) {
+                preSubscribeRoomForPlayer(selectedRoomPin);
             }
 
             indicator.className = 'room-status-pill active';
@@ -1876,6 +1898,7 @@
 
         function selectActiveRoom(pin) {
             selectedRoomPin = pin;
+            preSubscribeRoomForPlayer(pin);
             renderActiveRoomsList();
         }
 
@@ -1990,13 +2013,17 @@
                         publishRoomDiscovery(roomState.status !== 'finished');
                         syncSortedPlayersAndBroadcast();
                     } else if (role === 'player' && roomPin && playerName) {
-                        sendToHost({
-                            type: 'JOIN',
-                            playerId: playerId,
-                            name: playerName,
-                            password: joinedRoomPassword,
-                            isReconnect: true
-                        });
+                        setTimeout(() => {
+                            if (role === 'player' && roomPin && playerName) {
+                                sendToHost({
+                                    type: 'JOIN',
+                                    playerId: playerId,
+                                    name: playerName,
+                                    password: joinedRoomPassword,
+                                    isReconnect: true
+                                });
+                            }
+                        }, 180);
                     } else {
                         publishMqtt(PROBE_TOPIC, { type: 'WHO_IS_HOST', ts: Date.now() }, false);
                     }
@@ -2056,6 +2083,8 @@
                     mqttClient.subscribe(`${APP_NAMESPACE}/room/${roomPin}/to-host`);
                 } else if (role === 'player' && roomPin) {
                     mqttClient.subscribe(`${APP_NAMESPACE}/room/${roomPin}/to-players`);
+                } else if (selectedRoomPin) {
+                    mqttClient.subscribe(`${APP_NAMESPACE}/room/${selectedRoomPin}/to-players`);
                 }
             } catch (e) {}
         }
@@ -2129,6 +2158,7 @@
             if (hostHeartbeatInterval) { clearInterval(hostHeartbeatInterval); hostHeartbeatInterval = null; }
             if (hostPruneInterval) { clearInterval(hostPruneInterval); hostPruneInterval = null; }
             if (playerPingInterval) { clearInterval(playerPingInterval); playerPingInterval = null; }
+            if (joinRetryInterval) { clearInterval(joinRetryInterval); joinRetryInterval = null; }
         }
 
         function closeHostRoomAndNotifyAll() {
@@ -2159,6 +2189,7 @@
             }
 
             stopRoleIntervals();
+            isWaitingJoinAck = false;
             role = null;
             roomPin = null;
             hostRoomTitle = '';
@@ -2170,6 +2201,7 @@
             playerScoreArchive.clear();
             playersList = [];
             clearSessionSnapshot();
+            resetJoinButtonUI();
             renderActiveRoomsList();
             switchView('view-landing');
             refreshActiveRooms();
@@ -2330,7 +2362,6 @@
             if (!nameKey) return;
 
             if (msg.type === 'JOIN') {
-                // Verifikasi password jika room dikunci Host
                 if (hostRoomPassword && String(msg.password || '') !== hostRoomPassword) {
                     broadcastToAllPlayers({
                         type: 'JOIN_REJECTED',
@@ -2563,7 +2594,7 @@
         }
 
         // =====================================================================
-        // 6. MODE PESERTA (PILIH ROOM & VERIFIKASI PASSWORD)
+        // 6. MODE PESERTA (PILIH ROOM, VERIFIKASI PASSWORD & ANTI-STUCK JOIN)
         // =====================================================================
         function startPlayerPingLoop() {
             if (playerPingInterval) clearInterval(playerPingInterval);
@@ -2628,10 +2659,11 @@
         function startPlayerSession(targetPin, targetTitle, name, password) {
             const btn = document.getElementById('btn-join-submit');
             btn.disabled = true;
-            btn.textContent = 'Memeriksa & Masuk Room...';
+            btn.textContent = 'Menghubungkan ke Room...';
 
             explicitLeaveTriggered = false;
             stopRoleIntervals();
+            isWaitingJoinAck = true;
             role = 'player';
             roomPin = targetPin;
             joinedRoomTitle = targetTitle || `Room #${targetPin}`;
@@ -2645,23 +2677,50 @@
             } catch (e) {}
             saveSessionSnapshot();
 
-            if (mqttClient && mqttClient.connected) subscribeActiveTopics();
-            else connectPersistentServer(false);
+            if (mqttClient && mqttClient.connected) {
+                subscribeActiveTopics();
+            } else {
+                connectPersistentServer(false);
+            }
 
-            sendToHost({
-                type: 'JOIN',
-                playerId: playerId,
-                name: playerName,
-                password: joinedRoomPassword
-            });
-            startPlayerPingLoop();
+            const dispatchJoinRequest = () => {
+                if (role !== 'player' || !roomPin || !isWaitingJoinAck) return;
+                subscribeActiveTopics();
+                sendToHost({
+                    type: 'JOIN',
+                    playerId: playerId,
+                    name: playerName,
+                    password: joinedRoomPassword
+                });
+            };
 
-            setTimeout(() => {
-                if (role === 'player' && btn.disabled) {
-                    btn.disabled = false;
-                    btn.textContent = 'Masuk ke Room Terpilih →';
+            // Kirim langsung & ulangi setiap 1.1 detik sampai Host merespons JOIN_ACK
+            dispatchJoinRequest();
+            setTimeout(dispatchJoinRequest, 250);
+
+            let attempts = 0;
+            joinRetryInterval = setInterval(() => {
+                if (!isWaitingJoinAck || role !== 'player') {
+                    clearInterval(joinRetryInterval);
+                    joinRetryInterval = null;
+                    return;
                 }
-            }, 5000);
+                attempts++;
+                if (attempts >= 8) {
+                    clearInterval(joinRetryInterval);
+                    joinRetryInterval = null;
+                    isWaitingJoinAck = false;
+                    role = null;
+                    roomPin = null;
+                    clearSessionSnapshot();
+                    resetJoinButtonUI();
+                    showToast("Host tidak merespons. Pastikan Host masih aktif atau klik Segarkan.", "error");
+                    return;
+                }
+                dispatchJoinRequest();
+            }, 1100);
+
+            startPlayerPingLoop();
         }
 
         function playerLeaveRoom() {
@@ -2670,6 +2729,7 @@
                 sendToHost({ type: 'LEAVE', playerId: playerId, name: playerName });
             }
             stopRoleIntervals();
+            isWaitingJoinAck = false;
             role = null;
             roomPin = null;
             joinedRoomTitle = '';
@@ -2677,6 +2737,7 @@
             playerId = null;
             playersList = [];
             clearSessionSnapshot();
+            resetJoinButtonUI();
             switchView('view-landing');
             refreshActiveRooms();
             showToast("Kamu keluar dari room. Poinmu tetap tersimpan jika masuk lagi dengan nama yang sama.", "info");
@@ -2696,15 +2757,12 @@
         }
 
         function handlePlayerIncomingMessage(msg) {
-            const btn = document.getElementById('btn-join-submit');
             const myNameKey = normalizeNameKey(playerName);
 
             if (msg.type === 'JOIN_REJECTED' && msg.targetPlayerId === playerId) {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.textContent = 'Masuk ke Room Terpilih →';
-                }
+                isWaitingJoinAck = false;
                 stopRoleIntervals();
+                resetJoinButtonUI();
                 role = null;
                 roomPin = null;
                 joinedRoomPassword = '';
@@ -2719,10 +2777,10 @@
                 return;
             }
 
-            // Jika Host reset atau keluar room, semua peserta otomatis keluar ke beranda
             if (msg.type === 'ROOM_CLOSED') {
                 showToast(msg.message || "Host telah menutup room kuis. Kamu dikeluarkan ke beranda.", "warning");
                 const closedPin = roomPin;
+                isWaitingJoinAck = false;
                 stopRoleIntervals();
                 role = null;
                 roomPin = null;
@@ -2732,17 +2790,28 @@
                 playersList = [];
                 if (closedPin) discoveredRoomsMap.delete(closedPin);
                 clearSessionSnapshot();
+                resetJoinButtonUI();
                 renderActiveRoomsList();
                 switchView('view-landing');
                 refreshActiveRooms();
                 return;
             }
 
-            if (msg.type === 'JOIN_ACK' && msg.targetPlayerId === playerId) {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.textContent = 'Masuk ke Room Terpilih →';
+            const isAckForMe = (msg.type === 'JOIN_ACK' && msg.targetPlayerId === playerId);
+            const isStateWithMe = (
+                (msg.type === 'STATE_UPDATE' || msg.type === 'HEARTBEAT') &&
+                Array.isArray(msg.players) &&
+                msg.players.some(p => p.id === playerId || normalizeNameKey(p.name) === myNameKey)
+            );
+
+            if (isAckForMe || (isWaitingJoinAck && isStateWithMe)) {
+                isWaitingJoinAck = false;
+                if (joinRetryInterval) {
+                    clearInterval(joinRetryInterval);
+                    joinRetryInterval = null;
                 }
+                resetJoinButtonUI();
+
                 if (msg.roomTitle) joinedRoomTitle = msg.roomTitle;
                 document.getElementById('player-lobby-name').textContent = playerName;
                 document.getElementById('player-lobby-room-badge').textContent = `ROOM: ${joinedRoomTitle}`;
@@ -2758,25 +2827,25 @@
             }
 
             if (
-                (msg.type === 'JOIN_ACK' && msg.targetPlayerId === playerId) ||
+                isAckForMe ||
                 msg.type === 'STATE_UPDATE' ||
                 msg.type === 'HEARTBEAT'
             ) {
-                const prevStatus = roomState.status;
-                const prevIndex = roomState.currentQuestionIndex;
+                const prevStatus = isAckForMe ? '__JOINING__' : roomState.status;
+                const prevIndex = isAckForMe ? -1 : roomState.currentQuestionIndex;
                 const incomingState = msg.roomState;
 
                 if (incomingState) {
                     const preservedQuestions = roomState.questions || [];
                     roomState = {
-                        status: incomingState.status,
-                        currentQuestionIndex: incomingState.currentQuestionIndex,
+                        status: incomingState.status || 'lobby',
+                        currentQuestionIndex: incomingState.currentQuestionIndex || 0,
                         totalQuestions: incomingState.totalQuestions || preservedQuestions.length || 1,
-                        questionStartTime: incomingState.questionStartTime,
+                        questionStartTime: incomingState.questionStartTime || null,
                         questions: preservedQuestions
                     };
                     if (incomingState.currentQuestion) {
-                        roomState.questions[incomingState.currentQuestionIndex] = incomingState.currentQuestion;
+                        roomState.questions[roomState.currentQuestionIndex] = incomingState.currentQuestion;
                     }
                 }
 
