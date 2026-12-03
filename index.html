@@ -1216,9 +1216,73 @@
             <div class="modal-header">
                 <div>
                     <h3 style="font-size:1.2rem; font-weight:800;">Editor Daftar Soal Kuis</h3>
-                    <p style="font-size:0.78rem; color:var(--slate-500);">Ketik langsung pada kolom kosong atau impor file JSON.</p>
+                    <p style="font-size:0.78rem; color:var(--slate-500);">Buat soal otomatis dengan AI, ketik manual, atau impor file JSON.</p>
                 </div>
-                <button type="button" class="btn btn-slate" style="padding:8px 12px;" onclick="closeQuestionEditorModal()">✕</button>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <button type="button" id="btn-toggle-ai-panel" class="btn btn-indigo" style="padding:8px 14px; font-size:0.84rem;" onclick="toggleAiGeneratorPanel()">✨ Buat Soal dengan AI</button>
+                    <button type="button" class="btn btn-slate" style="padding:8px 12px;" onclick="closeQuestionEditorModal()">✕</button>
+                </div>
+            </div>
+
+            <!-- PANEL GENERATOR SOAL AI -->
+            <div id="ai-generator-panel" class="hidden" style="background:linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%); border-bottom:1px solid #c7d2fe; padding:16px 22px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
+                    <div style="font-weight:800; color:var(--indigo-700); font-size:0.95rem;">✨ Generator Soal Otomatis (Gemini AI)</div>
+                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="font-size:0.75rem; font-weight:700; color:var(--indigo-600); text-decoration:underline;">Dapatkan API Key Gemini Gratis ↗</a>
+                </div>
+
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-bottom:10px;">
+                    <div>
+                        <label class="field-label" for="ai-api-key">Gemini API Key</label>
+                        <input type="password" id="ai-api-key" placeholder="AIzaSy..." style="padding:10px 12px; font-size:0.86rem; background:#fff;">
+                    </div>
+                    <div>
+                        <label class="field-label" for="ai-preset">Preset Format Soal</label>
+                        <select id="ai-preset" onchange="onAiPresetChange()" style="padding:10px 12px; font-size:0.86rem; background:#fff;">
+                            <option value="jlpt_n4" selected>🇯🇵 JLPT N4: Kanji &amp; Bunpou (Contoh JSON)</option>
+                            <option value="jlpt_n5">🇯🇵 JLPT N5: Kanji, Kosakata &amp; Bunpou</option>
+                            <option value="jft_a2">🇯🇵 JFT-Basic A2: Kosakata, Kanji &amp; Tata Bahasa</option>
+                            <option value="custom">✏️ Topik Bebas / Umum</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="ai-topic">Topik / Fokus Tambahan</label>
+                        <input type="text" id="ai-topic" value="Kanji & Bunpou JLPT N4" placeholder="Contoh: Kanji Bab 1-10 atau Sejarah RI" style="padding:10px 12px; font-size:0.86rem; background:#fff;">
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-bottom:12px;">
+                    <div>
+                        <label class="field-label" for="ai-count">Jumlah Soal</label>
+                        <input type="number" id="ai-count" min="1" max="100" value="10" style="padding:10px 12px; font-size:0.86rem; background:#fff;">
+                    </div>
+                    <div>
+                        <label class="field-label" for="ai-difficulty">Tingkat Kesulitan</label>
+                        <select id="ai-difficulty" style="padding:10px 12px; font-size:0.86rem; background:#fff;">
+                            <option value="Mudah (SD/SMP)">Mudah</option>
+                            <option value="Sedang (SMA/Umum)" selected>Sedang</option>
+                            <option value="Sulit (Analisis/HOTS)">Sulit (HOTS)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="ai-time-limit">Waktu / Soal (detik)</label>
+                        <input type="number" id="ai-time-limit" min="5" max="120" value="20" style="padding:10px 12px; font-size:0.86rem; background:#fff;">
+                    </div>
+                    <div>
+                        <label class="field-label" for="ai-insert-mode">Mode Penambahan</label>
+                        <select id="ai-insert-mode" style="padding:10px 12px; font-size:0.86rem; background:#fff;">
+                            <option value="replace">Ganti Soal Kosong / Semua</option>
+                            <option value="append">Tambahkan ke Daftar</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <span id="ai-status-text" style="font-size:0.78rem; color:var(--slate-600); font-weight:600;">API Key disimpan otomatis di browser perangkat ini saja.</span>
+                    <button type="button" id="btn-run-ai-generate" class="btn btn-indigo" style="padding:10px 16px; font-size:0.86rem;" onclick="generateQuestionsWithAI()">
+                        🚀 Generate Soal Sekarang
+                    </button>
+                </div>
             </div>
 
             <div class="modal-body" id="editor-questions-list"></div>
@@ -2424,7 +2488,17 @@
                 let restored = false;
 
                 if (activePlayersMap.has(nameKey)) {
-                    playerRecord = activePlayersMap.get(nameKey);
+                    const existing = activePlayersMap.get(nameKey);
+                    const isSameClient = (existing.id === msg.playerId) || Boolean(msg.isReload) || Boolean(msg.isReconnect);
+                    if (!isSameClient && (Date.now() - existing.lastSeenAt < 8000)) {
+                        broadcastToAllPlayers({
+                            type: 'JOIN_REJECTED',
+                            targetPlayerId: msg.playerId,
+                            message: `Nama "${cleanName}" sedang dipakai peserta lain di room ini. Gunakan nama lain!`
+                        });
+                        return;
+                    }
+                    playerRecord = existing;
                     playerRecord.id = msg.playerId;
                     playerRecord.name = cleanName;
                     playerRecord.lastSeenAt = Date.now();
@@ -2471,17 +2545,8 @@
             }
             else if (msg.type === 'PING') {
                 const p = activePlayersMap.get(nameKey);
-                if (p) {
-                    p.id = msg.playerId;
+                if (p && p.id === msg.playerId) {
                     p.lastSeenAt = Date.now();
-                } else if (playerScoreArchive.has(nameKey) && roomState.status !== 'finished') {
-                    const restoredPlayer = Object.assign({}, playerScoreArchive.get(nameKey), {
-                        id: msg.playerId,
-                        name: cleanName,
-                        lastSeenAt: Date.now()
-                    });
-                    activePlayersMap.set(nameKey, restoredPlayer);
-                    syncSortedPlayersAndBroadcast();
                 }
             }
             else if (msg.type === 'LEAVE') {
@@ -2562,16 +2627,24 @@
             const p = activePlayersMap.get(nameKey);
             if (!p) return;
 
-            broadcastToAllPlayers({
-                type: 'KICKED',
-                targetPlayerId: p.id,
-                targetNameKey: nameKey,
-                message: 'Kamu dikeluarkan dari room oleh Host.'
-            });
-            playerScoreArchive.set(nameKey, Object.assign({}, p));
+            const kickedId = p.id;
+            const kickedName = p.name;
+
+            // Hapus dari daftar aktif & arsip sementara agar tidak otomatis masuk lagi via PING
             activePlayersMap.delete(nameKey);
+            playerScoreArchive.delete(nameKey);
+
+            // Kirim sinyal KICKED khusus ke playerId tersebut (beberapa kali singkat agar pasti diterima)
+            const kickPacket = {
+                type: 'KICKED',
+                targetPlayerId: kickedId,
+                message: 'Kamu dikeluarkan dari room oleh Host.'
+            };
+            broadcastToAllPlayers(kickPacket);
+            setTimeout(() => broadcastToAllPlayers(kickPacket), 250);
+
             syncSortedPlayersAndBroadcast();
-            showToast(`${p.name} dikeluarkan dari room.`, "info");
+            showToast(`${kickedName} dikeluarkan dari room.`, "info");
         }
 
         function getSortedPlayersArray() {
@@ -2801,9 +2874,25 @@
                 return;
             }
 
-            if (msg.type === 'KICKED' && (msg.targetPlayerId === playerId || msg.targetNameKey === myNameKey)) {
-                showToast(msg.message || "Kamu dikeluarkan dari room oleh Host.", "error");
-                confirmBackToHome();
+            if (msg.type === 'KICKED') {
+                if (msg.targetPlayerId && msg.targetPlayerId === playerId) {
+                    explicitLeaveTriggered = true;
+                    stopRoleIntervals();
+                    isWaitingJoinAck = false;
+                    role = null;
+                    roomPin = null;
+                    joinedRoomTitle = '';
+                    joinedRoomPassword = '';
+                    playerId = null;
+                    playersList = [];
+                    clearSessionSnapshot();
+                    resetJoinButtonUI();
+                    renderActiveRoomsList();
+                    switchView('view-landing');
+                    refreshActiveRooms();
+                    showToast(msg.message || "Kamu dikeluarkan dari room oleh Host.", "error");
+                    setTimeout(() => { explicitLeaveTriggered = false; }, 300);
+                }
                 return;
             }
 
@@ -3417,6 +3506,380 @@
             if (role === 'host') syncSortedPlayersAndBroadcast();
             showToast(hostQuestions.length > 0 ? `${hostQuestions.length} soal berhasil disimpan!` : "Daftar soal dikosongkan.", "success");
             closeQuestionEditorModal();
+        }
+
+        // =====================================================================
+        // 8B. GENERATOR SOAL AI (GEMINI REST API)
+        // =====================================================================
+        const AI_API_KEY_STORAGE = 'kuiscepat_gemini_api_key_v1';
+
+        function onAiPresetChange() {
+            const presetEl = document.getElementById('ai-preset');
+            const topicEl = document.getElementById('ai-topic');
+            if (!presetEl || !topicEl) return;
+            const val = presetEl.value;
+            if (val === 'jlpt_n4') {
+                topicEl.value = 'Kanji & Bunpou JLPT N4';
+            } else if (val === 'jlpt_n5') {
+                topicEl.value = 'Kanji, Kosakata & Bunpou JLPT N5';
+            } else if (val === 'jft_a2') {
+                topicEl.value = 'Kosakata, Kanji & Tata Bahasa JFT-Basic A2';
+            } else if (val === 'custom') {
+                topicEl.value = '';
+                topicEl.focus();
+            }
+        }
+
+        function buildAiPromptInstruction(preset, topic, targetCount, difficulty, batchLabel = '') {
+            if (preset === 'jlpt_n4' || preset === 'jlpt_n5' || preset === 'jft_a2') {
+                const levelLabel = preset === 'jlpt_n4' ? 'JLPT N4' : (preset === 'jlpt_n5' ? 'JLPT N5' : 'JFT-Basic A2');
+                const kanjiCount = Math.ceil(targetCount / 2);
+                const bunpouCount = targetCount - kanjiCount;
+                return `Buatkan ${targetCount} soal kuis pilihan ganda bahasa Jepang level ${levelLabel} ${batchLabel} dengan fokus materi: "${topic}".
+Tingkat kesulitan: ${difficulty}.
+
+Komposisi & Gaya Soal WAJIB mengikuti persis contoh berikut:
+1. Sekitar ${kanjiCount} soal pertama adalah soal Kanji (campuran cara baca kanji dan memilih kanji yang tepat):
+   - Pola A: "Cara baca kanji 「参加」 yang tepat adalah..." dengan 4 opsi hiragana yang mirip bunyinya, misalnya ["さんか", "さんご", "さんけ", "ざんか"].
+   - Pola B: "Kanji untuk kata 「せいかく」 (sifat/kepribadian) adalah..." dengan 4 opsi kanji yang mirip bentuk/bunyinya, misalnya ["性格", "正確", "性質", "成長"].
+2. Sekitar ${bunpouCount} soal berikutnya adalah soal Bunpou / Tata Bahasa melengkapi kalimat rumpang:
+   - Kalimat bahasa Jepang ditulis dalam hiragana/katakana (dengan spasi antar kata agar mudah dibaca) dan bagian kosong ditandai 「（  ）」, contoh: "らいしゅうの かいぎに でられる（  ）か、おしえて ください。"
+   - 4 opsi adalah partikel, konjugasi, atau pola tata bahasa level ${levelLabel}, contoh: ["かどう", "かどうか", "ものか", "ことか"].
+3. PENTING — Acak posisi "correctIndex" (0, 1, 2, atau 3) secara merata di seluruh soal! JANGAN selalu meletakkan jawaban benar di indeks 0.
+4. Kembalikan HANYA array JSON valid tanpa teks pembuka, penutup, atau markdown.
+Format JSON:
+[
+  {
+    "question": "Cara baca kanji 「参加」 yang tepat adalah...",
+    "options": ["さんか", "さんご", "さんけ", "ざんか"],
+    "correctIndex": 2
+  }
+]`;
+            }
+
+            return `Buatkan ${targetCount} soal kuis pilihan ganda dalam bahasa Indonesia tentang topik: "${topic}" ${batchLabel}.
+Tingkat kesulitan: ${difficulty}.
+Aturan wajib:
+1. Setiap soal memiliki tepat 4 pilihan jawaban singkat dan jelas (untuk opsi A, B, C, D).
+2. Hanya ada 1 jawaban yang paling benar, ditunjukkan oleh "correctIndex" berupa angka 0, 1, 2, atau 3 (0=A, 1=B, 2=C, 3=D).
+3. Acak posisi jawaban benar (0, 1, 2, 3) secara merata agar tidak selalu di indeks yang sama.
+4. Kembalikan HANYA array JSON valid tanpa teks pembuka, penutup, atau blok markdown.
+Format JSON:
+[
+  {
+    "question": "Teks pertanyaan?",
+    "options": ["Pilihan A", "Pilihan B", "Pilihan C", "Pilihan D"],
+    "correctIndex": 2
+  }
+]`;
+        }
+
+        function shuffleQuestionOptions(items) {
+            return items.map((q) => {
+                const pairs = q.options.map((text, idx) => ({
+                    text,
+                    isCorrect: idx === q.correctIndex
+                }));
+                for (let i = pairs.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    const tmp = pairs[i];
+                    pairs[i] = pairs[j];
+                    pairs[j] = tmp;
+                }
+                const newCorrectIndex = pairs.findIndex(p => p.isCorrect);
+                return {
+                    question: q.question,
+                    options: pairs.map(p => p.text),
+                    correctIndex: newCorrectIndex >= 0 ? newCorrectIndex : 0,
+                    timeLimit: q.timeLimit
+                };
+            });
+        }
+
+        function toggleAiGeneratorPanel() {
+            const panel = document.getElementById('ai-generator-panel');
+            if (!panel) return;
+            panel.classList.toggle('hidden');
+            if (!panel.classList.contains('hidden')) {
+                try {
+                    const savedKey = localStorage.getItem(AI_API_KEY_STORAGE);
+                    const keyInput = document.getElementById('ai-api-key');
+                    if (savedKey && keyInput && !keyInput.value) {
+                        keyInput.value = savedKey;
+                    }
+                } catch (e) {}
+                const countInput = document.getElementById('ai-count');
+                if (countInput) countInput.focus();
+            }
+        }
+
+        async function generateQuestionsWithAI() {
+            const apiKeyEl = document.getElementById('ai-api-key');
+            const presetEl = document.getElementById('ai-preset');
+            const topicEl = document.getElementById('ai-topic');
+            const countEl = document.getElementById('ai-count');
+            const diffEl = document.getElementById('ai-difficulty');
+            const timeEl = document.getElementById('ai-time-limit');
+            const modeEl = document.getElementById('ai-insert-mode');
+            const btn = document.getElementById('btn-run-ai-generate');
+            const statusEl = document.getElementById('ai-status-text');
+
+            const apiKey = apiKeyEl ? apiKeyEl.value.trim() : '';
+            const preset = presetEl ? presetEl.value : 'jlpt_n4';
+            const topic = topicEl ? topicEl.value.trim() : '';
+            const count = Math.min(100, Math.max(1, parseInt(countEl.value, 10) || 10));
+            const difficulty = diffEl ? diffEl.value : 'Sedang';
+            const timeLimit = Math.min(120, Math.max(5, parseInt(timeEl.value, 10) || 20));
+            const insertMode = modeEl ? modeEl.value : 'replace';
+
+            if (!apiKey) {
+                showToast("Masukkan Gemini API Key terlebih dahulu.", "warning");
+                if (apiKeyEl) apiKeyEl.focus();
+                return;
+            }
+            if (!topic) {
+                showToast("Masukkan topik atau materi soal terlebih dahulu.", "warning");
+                if (topicEl) topicEl.focus();
+                return;
+            }
+
+            try {
+                localStorage.setItem(AI_API_KEY_STORAGE, apiKey);
+            } catch (e) {}
+
+            btn.disabled = true;
+            btn.textContent = '⏳ Sedang membuat soal...';
+            statusEl.textContent = `Menghubungi Gemini AI untuk membuat ${count} soal tentang "${topic}"...`;
+
+            const promptText = buildAiPromptInstruction(preset, topic, count, difficulty);
+
+            const fetchWithTimeout = async (url, options = {}, timeoutMs = 20000) => {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), timeoutMs);
+                try {
+                    return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+                } finally {
+                    clearTimeout(timer);
+                }
+            };
+
+            const parseJsonSafe = (rawStr) => {
+                let txt = String(rawStr || '').trim();
+                txt = txt.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '').trim();
+                try {
+                    return JSON.parse(txt);
+                } catch (e) {
+                    const startArr = txt.indexOf('[');
+                    const endArr = txt.lastIndexOf(']');
+                    if (startArr !== -1 && endArr !== -1 && endArr > startArr) {
+                        return JSON.parse(txt.slice(startArr, endArr + 1));
+                    }
+                    throw e;
+                }
+            };
+
+            const normalizeGeneratedArray = (parsed) => {
+                if (!Array.isArray(parsed) || parsed.length === 0) {
+                    throw new Error('Format JSON dari AI tidak sesuai.');
+                }
+                return parsed.map((item, idx) => {
+                    if (!item || !item.question || !Array.isArray(item.options) || item.options.length < 4) {
+                        throw new Error(`Soal ke-${idx + 1} dari AI tidak lengkap.`);
+                    }
+                    let cIdx = Number(item.correctIndex);
+                    if (Number.isNaN(cIdx) && typeof item.correctIndex === 'string') {
+                        const letterMap = { A: 0, B: 1, C: 2, D: 3 };
+                        cIdx = letterMap[item.correctIndex.trim().toUpperCase()] ?? 0;
+                    }
+                    return {
+                        question: String(item.question).trim(),
+                        options: item.options.slice(0, 4).map(o => String(o).trim()),
+                        correctIndex: Math.min(3, Math.max(0, Number.isNaN(cIdx) ? 0 : cIdx)),
+                        timeLimit: timeLimit
+                    };
+                });
+            };
+
+            let generatedItems = null;
+            let lastErrorMsg = '';
+            let listFetchFailed = false;
+            const attemptedErrors = [];
+
+            const dynamicMaxTokens = Math.min(32768, Math.max(2048, count * 220 + 1024));
+            const dynamicTimeoutMs = Math.min(90000, Math.max(25000, count * 1200 + 15000));
+
+            const callGeminiEndpoint = async (apiVersion, modelName, useJsonMime, customPrompt = promptText) => {
+                const endpoint = `https://generativelanguage.googleapis.com/${apiVersion}/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const genConfig = {
+                    temperature: 0.7,
+                    maxOutputTokens: dynamicMaxTokens
+                };
+                if (useJsonMime) {
+                    genConfig.responseMimeType = 'application/json';
+                }
+                const resp = await fetchWithTimeout(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: customPrompt }] }],
+                        generationConfig: genConfig
+                    })
+                }, dynamicTimeoutMs);
+
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok) {
+                    const msg = (data && data.error && data.error.message) ? data.error.message : `HTTP ${resp.status}`;
+                    const err = new Error(`[${modelName} / ${apiVersion}] ${msg}`);
+                    err.status = resp.status;
+                    err.rawMessage = msg;
+                    throw err;
+                }
+
+                const rawText = data && data.candidates && data.candidates[0] &&
+                    data.candidates[0].content && data.candidates[0].content.parts &&
+                    data.candidates[0].content.parts[0] ? data.candidates[0].content.parts[0].text : '';
+
+                if (!rawText) {
+                    throw new Error(`[${modelName} / ${apiVersion}] Respons AI kosong.`);
+                }
+
+                const parsed = parseJsonSafe(rawText);
+                return normalizeGeneratedArray(parsed);
+            };
+
+            try {
+                let candidateModels = ['gemini-3.8-flash', 'gemini-3-flash', 'gemini-flash-latest'];
+                try {
+                    statusEl.textContent = 'Memeriksa daftar model Gemini yang tersedia untuk API Key ini...';
+                    const listResp = await fetchWithTimeout(
+                        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+                        {},
+                        8000
+                    );
+                    if (listResp.ok) {
+                        const listData = await listResp.json();
+                        if (Array.isArray(listData.models)) {
+                            const available = listData.models
+                                .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                                .map(m => String(m.name || '').replace(/^models\//, ''))
+                                .filter(name => name && !/^gemini-2\.5|^gemini-2\.0|embedding|imagen|veo|aqa|tts|audio|live|computer-use|robotics|deep-research/i.test(name));
+
+                            const rankModel = (name) => {
+                                if (/gemini-3\.8-flash/i.test(name)) return 1;
+                                if (/gemini-3-flash/i.test(name)) return 2;
+                                if (/gemini-flash-latest/i.test(name)) return 3;
+                                if (/gemini-3/i.test(name)) return 4;
+                                if (/flash/i.test(name)) return 5;
+                                return 10;
+                            };
+
+                            const sorted = available.slice().sort((a, b) => rankModel(a) - rankModel(b));
+                            if (sorted.length > 0) {
+                                candidateModels = sorted.slice(0, 4);
+                            }
+                        }
+                    } else {
+                        const errList = await listResp.json().catch(() => ({}));
+                        const errText = (errList && errList.error && errList.error.message) ? errList.error.message : `HTTP ${listResp.status}`;
+                        if (listResp.status === 400 || listResp.status === 403) {
+                            lastErrorMsg = `API Key ditolak (${errText}).`;
+                            listFetchFailed = true;
+                        }
+                    }
+                } catch (e) {
+                    if (e && e.name === 'AbortError') {
+                        lastErrorMsg = 'Timeout saat memeriksa daftar model Google AI.';
+                    }
+                }
+
+                const generateBatchForTarget = async (modelName, batchCount, batchIndex, totalBatches) => {
+                    const batchPrompt = (totalBatches > 1)
+                        ? buildAiPromptInstruction(preset, topic, batchCount, difficulty, `(Bagian ${batchIndex}/${totalBatches} - buat soal yang berbeda dari bagian sebelumnya)`)
+                        : promptText;
+
+                    try {
+                        return await callGeminiEndpoint('v1beta', modelName, true, batchPrompt);
+                    } catch (err1) {
+                        if (err1 && err1.status === 400 && /API key not valid/i.test(err1.rawMessage || '')) {
+                            throw err1;
+                        }
+                        return await callGeminiEndpoint('v1beta', modelName, false, batchPrompt);
+                    }
+                };
+
+                if (!listFetchFailed) {
+                    const batchSize = 15;
+                    const batches = [];
+                    for (let start = 0; start < count; start += batchSize) {
+                        batches.push(Math.min(batchSize, count - start));
+                    }
+
+                    for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
+                        const modelName = candidateModels[mIdx];
+                        const collected = [];
+                        let modelFailed = false;
+                        let authFailed = false;
+
+                        for (let bIdx = 0; bIdx < batches.length; bIdx++) {
+                            const bCount = batches[bIdx];
+                            statusEl.textContent = batches.length > 1
+                                ? `Model ${modelName}: membuat batch ${bIdx + 1}/${batches.length} (${bCount} soal, target ${count} soal)...`
+                                : `Mencoba model ${modelName} (${mIdx + 1}/${candidateModels.length}) untuk ${count} soal...`;
+
+                            try {
+                                const items = await generateBatchForTarget(modelName, bCount, bIdx + 1, batches.length);
+                                collected.push(...items);
+                            } catch (err) {
+                                const detail = err && err.message ? err.message : String(err);
+                                attemptedErrors.push(detail);
+                                lastErrorMsg = detail;
+                                if (err && err.status === 400 && /API key not valid/i.test(err.rawMessage || '')) {
+                                    lastErrorMsg = `API Key tidak valid: ${err.rawMessage}`;
+                                    authFailed = true;
+                                }
+                                modelFailed = true;
+                                break;
+                            }
+                        }
+
+                        if (authFailed) break;
+                        if (!modelFailed && collected.length > 0) {
+                            generatedItems = collected.slice(0, count);
+                            break;
+                        }
+                        if (collected.length > 0 && (!generatedItems || collected.length > generatedItems.length)) {
+                            generatedItems = collected.slice(0, count);
+                        }
+                    }
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🚀 Generate Soal Sekarang';
+            }
+
+            if (!generatedItems) {
+                statusEl.textContent = `Gagal: ${lastErrorMsg}`;
+                showToast(`Gagal membuat soal AI: ${lastErrorMsg}`, "error");
+                return;
+            }
+
+            const hasOnlyEmptyTemplate = (
+                tempEditedQuestions.length === 1 &&
+                !tempEditedQuestions[0].question.trim() &&
+                tempEditedQuestions[0].options.every(o => !o.trim())
+            );
+
+            const randomizedItems = shuffleQuestionOptions(generatedItems);
+
+            if (insertMode === 'append' && !hasOnlyEmptyTemplate) {
+                tempEditedQuestions = tempEditedQuestions.concat(randomizedItems);
+            } else {
+                tempEditedQuestions = randomizedItems;
+            }
+
+            renderEditorList();
+            statusEl.textContent = `✅ Berhasil membuat ${generatedItems.length} soal! Periksa lalu klik "Simpan Perubahan".`;
+            showToast(`Berhasil membuat ${generatedItems.length} soal dengan AI!`, "success");
         }
 
         // =====================================================================
